@@ -1,7 +1,50 @@
 """Output formatting: JSON for agents, human-readable for humans."""
 import json
+import sys
 import click
 from typing import Any
+
+
+def is_json_mode() -> bool:
+    """True when the root command was given --json."""
+    ctx = click.get_current_context(silent=True)
+    obj = ctx.find_root().obj if ctx else None
+    return bool(obj and obj.get("json"))
+
+
+confirm_option = click.option(
+    "--confirm", "--yes", "-y", "confirm", is_flag=True,
+    help="Skip the confirmation prompt (required when stdin is not a terminal).",
+)
+
+
+def require_confirmation(confirmed: bool, prompt: str) -> None:
+    """Prompt on a terminal; without one, fail fast instead of blocking on stdin."""
+    if confirmed:
+        return
+    if not sys.stdin.isatty():
+        print_error("CONFIRMATION_REQUIRED", f"{prompt} Re-run with --confirm (or --yes) to proceed without a terminal.")
+        raise SystemExit(1)
+    click.confirm(prompt, abort=True)
+
+
+def print_next_cursor(result: dict) -> None:
+    """Tell a human how to fetch the next page."""
+    if result.get("has_more") and result.get("cursor"):
+        click.echo(click.style(f"  More results: add --cursor {result['cursor']}", fg="yellow"))
+
+
+def load_json_list(file, what: str) -> list:
+    """Read a JSON array of objects from an open file (click.File), or exit with an error."""
+    try:
+        items = json.load(file)
+    except json.JSONDecodeError as e:
+        print_error("INVALID_JSON", f"{what} file is not valid JSON: {e}")
+        raise SystemExit(1)
+    if not isinstance(items, list) or not items or not all(isinstance(i, dict) for i in items):
+        print_error("INVALID_JSON", f"{what} file must contain a non-empty JSON array of objects.")
+        raise SystemExit(1)
+    return items
 
 
 def output(data: Any, message: str = "", json_mode: bool = False) -> None:
@@ -87,12 +130,21 @@ def truncate(text: str, max_len: int = 50) -> str:
 
 
 def print_error(error_code: str, message: str, field: str = "", extra: dict | None = None) -> None:
+    if is_json_mode():
+        body = {"success": False, "error": message, "error_code": error_code or "UNKNOWN"}
+        if field:
+            body["field"] = field
+        body.update(extra or {})
+        click.echo(json.dumps(body, indent=2, ensure_ascii=False))
+        return
     if error_code == "LICENSE_REQUIRED":
         print_license_error(message, extra or {})
         return
     click.echo(click.style(f"Error [{error_code}]", fg="red", bold=True) + f": {message}", err=True)
     if field:
         click.echo(click.style(f"  Field: {field}", fg="yellow"), err=True)
+    if (extra or {}).get("retry_after"):
+        click.echo(f"  Retry after: {extra['retry_after']} s", err=True)
 
 
 def print_license_error(message: str, extra: dict) -> None:
@@ -108,5 +160,8 @@ def print_license_error(message: str, extra: dict) -> None:
     click.echo(f"  {message}", err=True)
     click.echo("", err=True)
     click.echo(f"  {click.style('Upgrade now', bold=True)} -> {click.style(upgrade_url, fg='cyan', underline=True)}", err=True)
-    click.echo(f"  Go to Menu > {click.style('Get Premium', fg='green')} to start.", err=True)
+    hint = extra.get("upgrade_hint") or f"Go to Menu > {click.style('Get Premium', fg='green')} to start."
+    click.echo(f"  {hint}", err=True)
+    if extra.get("feature"):
+        click.echo(f"  Feature: {extra['feature']}", err=True)
     click.echo("", err=True)

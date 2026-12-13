@@ -4,7 +4,14 @@ import json as json_lib
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
-from cli_anything.insim.utils.output import output, print_error, print_table
+from cli_anything.insim.utils.output import (
+    confirm_option,
+    load_json_list,
+    output,
+    print_error,
+    print_table,
+    require_confirmation,
+)
 
 
 @click.group()
@@ -26,10 +33,10 @@ def templates_list():
         else:
             items = result.get("templates", [])
             rows = [
-                [t.get("name", ""), t.get("message", "")[:60]]
+                [t.get("id", ""), t.get("name", ""), t.get("message", "")[:60]]
                 for t in items
             ]
-            print_table(["Name", "Message"], rows)
+            print_table(["ID", "Name", "Message"], rows)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -84,13 +91,12 @@ def templates_update(id, name, message):
 
 @templates.command("delete")
 @click.argument("id")
-@click.option("--confirm", is_flag=True, help="Skip confirmation prompt.")
+@confirm_option
 def templates_delete(id, confirm):
     """Delete a message template."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    if not confirm:
-        click.confirm("Delete this template?", abort=True)
+    require_confirmation(confirm, "Delete this template?")
     try:
         api = require_auth()
         result = api.post("/api/v2/templates/delete", {
@@ -107,32 +113,35 @@ def templates_delete(id, confirm):
 
 @templates.command("send")
 @click.argument("id")
-@click.option("--to", "phone", required=True, help="Recipient phone number.")
-@click.option("--vars", "variables", default="", help="Template variables as JSON string.")
-def templates_send(id, phone, variables):
-    """Send a template to a recipient."""
+@click.option("--to", "phones", multiple=True, help="Recipient phone number (repeat for several).")
+@click.option("--vars", "variables", default="", help="Variables as a JSON object, applied to every --to recipient.")
+@click.option("--recipients", "recipients_file", type=click.File("r"), default=None,
+              help='JSON file (- for stdin): [{"phone_number": "...", "variables": {...}}, ...].')
+def templates_send(id, phones, variables, recipients_file):
+    """Send a template to one or more recipients."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    if not phones and recipients_file is None:
+        raise click.UsageError("Give --to PHONE (repeatable) or --recipients FILE.")
     try:
         parsed_vars = json_lib.loads(variables) if variables else {}
     except json_lib.JSONDecodeError:
         print_error("INVALID_JSON", "The --vars value must be valid JSON.")
         raise SystemExit(1)
+    recipients = [{"phone_number": p, "variables": parsed_vars} for p in phones]
+    if recipients_file is not None:
+        recipients += load_json_list(recipients_file, "Recipients")
     try:
         api = require_auth()
         result = api.post("/api/v2/templates/send", {
             "template_id": id,
-            "recipients": [
-                {
-                    "phone_number": phone,
-                    "variables": parsed_vars,
-                },
-            ],
+            "recipients": recipients,
         })
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Template sent to {phone}.", fg="green"))
+            count = result.get("sent_count", len(recipients))
+            click.echo(click.style(f"Template submitted for {count} recipient(s).", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)

@@ -15,11 +15,15 @@ def get_base_url() -> str:
 
 
 def save_credentials(login: str, access_key: str, base_url: str = "") -> None:
-    CREDENTIALS_DIR.mkdir(parents=True, exist_ok=True)
+    CREDENTIALS_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     data = {"login": login, "accessKey": access_key}
     if base_url:
         data["base_url"] = base_url
-    CREDENTIALS_FILE.write_text(json.dumps(data, indent=2))
+    # Create owner-only before writing the key, so it is never world-readable.
+    fd = os.open(CREDENTIALS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(data, indent=2))
+    os.chmod(CREDENTIALS_FILE, 0o600)
 
 
 def load_credentials() -> Optional[dict]:
@@ -63,7 +67,8 @@ def require_auth() -> InsimAPI:
             "Not logged in. Run: insim login YOUR_EMAIL --key YOUR_ACCESS_KEY",
             error_code="NOT_AUTHENTICATED",
         )
-    base_url = creds.get("base_url", get_base_url())
+    # INSIM_BASE_URL, when set, wins over the URL stored at login time.
+    base_url = os.environ.get("INSIM_BASE_URL") or creds.get("base_url") or DEFAULT_BASE_URL
     return InsimAPI(base_url, creds["login"], creds["accessKey"])
 
 

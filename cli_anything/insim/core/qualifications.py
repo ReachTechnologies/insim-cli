@@ -2,7 +2,14 @@
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
-from cli_anything.insim.utils.output import output, print_error, print_table
+from cli_anything.insim.utils.output import (
+    confirm_option,
+    output,
+    print_error,
+    print_next_cursor,
+    print_table,
+    require_confirmation,
+)
 
 
 @click.group()
@@ -13,21 +20,28 @@ def qualifications():
 
 @qualifications.command("list")
 @click.option("--phone", default="", help="Filter by phone number.")
-@click.option("--limit", default=10, type=int, help="Max results to return.")
-def qualifications_list(phone, limit):
+@click.option("--option", "option_id", default="", help="Filter by qualification option ID.")
+@click.option("--from", "date_from", default="", help="Start date (ISO 8601).")
+@click.option("--to", "date_to", default="", help="End date (ISO 8601).")
+@click.option("--limit", default=10, type=int, help="Max results to return (max 100).")
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def qualifications_list(phone, option_id, date_from, date_to, limit, cursor):
     """List call qualifications."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     try:
         api = require_auth()
         data = {"limit": limit}
-        if phone:
-            data["phone_number"] = phone
+        for key, value in (("phone_number", phone), ("option_id", option_id), ("date_from", date_from),
+                           ("date_to", date_to), ("cursor", cursor)):
+            if value:
+                data[key] = value
         result = api.post("/api/v2/qualifications", data)
         if json_mode:
             output(result, json_mode=True)
         else:
             output(result, json_mode=False)
+            print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -46,7 +60,7 @@ def qualifications_options():
         else:
             items = result.get("options", [])
             rows = [
-                [o.get("_id", ""), o.get("label", "")]
+                [o.get("id", ""), o.get("label", "")]
                 for o in items
             ]
             print_table(["ID", "Label"], rows)
@@ -99,10 +113,12 @@ def qualifications_options_update(id, label):
 
 @qualifications.command("options-delete")
 @click.argument("id")
-def qualifications_options_delete(id):
+@confirm_option
+def qualifications_options_delete(id, confirm):
     """Delete a qualification option."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    require_confirmation(confirm, "Delete this qualification option?")
     try:
         api = require_auth()
         result = api.post("/api/v2/qualifications/options/delete", {

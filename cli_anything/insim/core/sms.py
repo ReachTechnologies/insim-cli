@@ -1,10 +1,17 @@
 """SMS commands: send, list, read conversations."""
-from datetime import datetime
-
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
-from cli_anything.insim.utils.output import output, print_error, print_sms, truncate
+from cli_anything.insim.utils.output import (
+    load_json_list,
+    output,
+    print_error,
+    print_next_cursor,
+    print_sms,
+    truncate,
+)
+
+SEND_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 @click.group()
@@ -23,8 +30,10 @@ def sms():
 @click.option("--phone", default="", help="Filter by phone number.")
 @click.option("--from", "date_from", default="", help="Start date (YYYY-MM-DD).")
 @click.option("--to", "date_to", default="", help="End date (YYYY-MM-DD).")
-@click.option("--limit", default=5, type=int, help="Max results.")
-def sms_list(direction, phone, date_from, date_to, limit):
+@click.option("--status", default="", help="Filter by status (e.g. 0 = pending, sms_receive = delivered).")
+@click.option("--limit", default=5, type=int, help="Max results (max 100).")
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def sms_list(direction, phone, date_from, date_to, status, limit, cursor):
     """List SMS messages with optional filters."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
@@ -37,6 +46,10 @@ def sms_list(direction, phone, date_from, date_to, limit):
             data["date_from"] = date_from
         if date_to:
             data["date_to"] = date_to
+        if status:
+            data["status"] = status
+        if cursor:
+            data["cursor"] = cursor
         result = api.post("/api/v2/sms", data)
         if json_mode:
             output(result, json_mode=True)
@@ -47,6 +60,7 @@ def sms_list(direction, phone, date_from, date_to, limit):
                 return
             for m in messages:
                 print_sms(m)
+            print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -70,16 +84,17 @@ def sms_detail(id):
 @sms.command("conversation")
 @click.argument("phone")
 @click.option("--limit", default=20, type=int, help="Max messages to return.")
-def sms_conversation(phone, limit):
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def sms_conversation(phone, limit, cursor):
     """Show the SMS conversation with a phone number."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     try:
         api = require_auth()
-        result = api.post("/api/v2/sms/conversation", {
-            "phone_number": phone,
-            "limit": limit,
-        })
+        data = {"phone_number": phone, "limit": limit}
+        if cursor:
+            data["cursor"] = cursor
+        result = api.post("/api/v2/sms/conversation", data)
         if json_mode:
             output(result, json_mode=True)
         else:
@@ -89,6 +104,23 @@ def sms_conversation(phone, limit):
                 return
             for m in messages:
                 print_sms(m)
+            print_next_cursor(result)
+    except InsimAPIError as e:
+        print_error(e.error_code, str(e), e.field, e.extra)
+        raise SystemExit(1)
+
+
+def _send(messages: list) -> None:
+    ctx = click.get_current_context()
+    json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    try:
+        api = require_auth()
+        result = api.post("/api/v2/sendsms", {"messages": messages})
+        if json_mode:
+            output(result, json_mode=True)
+        else:
+            count = result.get("sent_count", len(messages))
+            click.echo(click.style(f"{count} message(s) submitted for sending.", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -97,34 +129,40 @@ def sms_conversation(phone, limit):
 @sms.command("send")
 @click.argument("phone")
 @click.argument("message")
-@click.option("--url", default="", help="URL to include in the SMS.")
-def sms_send(phone, message, url):
+@click.option("--url", default="", help="Tracked URL, inserted where the message contains [link].")
+@click.option("--at", "send_at", type=click.DateTime([SEND_DATE_FORMAT, "%Y-%m-%d %H:%M"]), default=None,
+              help='Schedule the send ("YYYY-MM-DD HH:MM[:SS]"). Sends now if omitted.')
+@click.option("--priority", type=int, default=None, help="Priority (server default 1).")
+@click.option("--id-sms-api", default="", help="Your correlation ID, echoed back in webhooks.")
+def sms_send(phone, message, url, send_at, priority, id_sms_api):
     """Send an SMS to a phone number."""
-    ctx = click.get_current_context()
-    json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    try:
-        api = require_auth()
-        result = api.post("/api/v2/sendsms", {
-            "messages": [
-                {
-                    "phone_number": phone,
-                    "message": message,
-                    "url": url,
-                    "priority": 1,
-                    "date_to_send": datetime.now().isoformat(),
-                }
-            ],
-        })
-        if json_mode:
-            output(result, json_mode=True)
-        else:
-            sent_count = result.get("sent_count", 0)
-            res_list = result.get("result", [])
-            actually_sent = sum(1 for r in res_list if isinstance(r, dict) and r.get("sent") == 1) if isinstance(res_list, list) else sent_count
-            click.echo(click.style(f"SMS sent! {actually_sent} message(s) delivered.", fg="green"))
-    except InsimAPIError as e:
-        print_error(e.error_code, str(e), e.field, e.extra)
+    msg = {"phone_number": phone, "message": message}
+    if url:
+        msg["url"] = url
+    if send_at:
+        msg["date_to_send"] = send_at.strftime(SEND_DATE_FORMAT)
+    if priority is not None:
+        msg["priority"] = priority
+    if id_sms_api:
+        msg["id_sms_api"] = id_sms_api
+    _send([msg])
+
+
+@sms.command("send-batch")
+@click.argument("file", type=click.File("r"))
+def sms_send_batch(file):
+    """Send several SMS in one call from a JSON file (- for stdin).
+
+    The file is a JSON array of message objects with the API fields:
+    phone_number and message (required), url, priority,
+    date_to_send ("YYYY-MM-DD HH:MM:SS"), id_sms_api.
+    """
+    messages = load_json_list(file, "Messages")
+    bad = [i for i, m in enumerate(messages) if not m.get("phone_number") or not m.get("message")]
+    if bad:
+        print_error("VALIDATION_ERROR", f"Messages at index {bad} need both phone_number and message. Nothing was sent.")
         raise SystemExit(1)
+    _send(messages)
 
 
 @sms.command("delivery-status")

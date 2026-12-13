@@ -15,8 +15,8 @@ import sys
 import os
 import shlex
 import click
-from typing import Optional
 
+from cli_anything.insim import __version__
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core import auth as auth_mod
 from cli_anything.insim.utils.output import output, print_error
@@ -35,13 +35,14 @@ from cli_anything.insim.core.stats import stats
 
 @click.group(invoke_without_command=True)
 @click.option("--json", "json_mode", is_flag=True, default=False, help="Output in JSON format (for AI agents).")
-@click.version_option("1.0.0", prog_name="insim-cli")
+@click.version_option(__version__, prog_name="insim-cli")
 @click.pass_context
 def cli(ctx, json_mode):
     """inSIM CLI — Control your SMS, contacts and campaigns from the command line.
 
     Run without arguments to start the interactive REPL.
-    Add --json to any command for machine-readable output.
+    Put --json before the command for machine-readable output
+    (insim --json contacts list); errors are then JSON too.
     """
     ctx.ensure_object(dict)
     ctx.obj["json"] = json_mode
@@ -54,7 +55,7 @@ def cli(ctx, json_mode):
 
 @cli.command()
 @click.argument("email")
-@click.option("--key", prompt="Access Key", hide_input=False, help="Your inSIM API access key.")
+@click.option("--key", prompt="Access Key", hide_input=True, help="Your inSIM API access key (prompted, hidden, if omitted).")
 @click.pass_context
 def login(ctx, email, key):
     """Login to your inSIM account."""
@@ -78,7 +79,9 @@ def login(ctx, email, key):
 def logout(ctx):
     """Logout and remove saved credentials."""
     removed = auth_mod.remove_credentials()
-    if removed:
+    if ctx.obj.get("json", False):
+        output({"success": True, "credentials_removed": removed}, json_mode=True)
+    elif removed:
         click.echo("Logged out. Credentials removed.")
     else:
         click.echo("No credentials found.")
@@ -164,19 +167,17 @@ def start_repl(ctx):
             click.echo("Bye!")
             break
         if text == "help":
-            ctx.invoke(cli, ["--help"])
+            click.echo(cli.get_help(ctx))
             continue
 
         try:
             args = shlex.split(text)
-            # Check for --json in args
+            # --json is a root option: accept it anywhere on the REPL line.
             if "--json" in args:
-                ctx.obj["json"] = True
                 args.remove("--json")
-            else:
-                ctx.obj["json"] = False
+                args.insert(0, "--json")
 
-            cli.main(args=args, standalone_mode=False, obj=ctx.obj)
+            cli.main(args=args, standalone_mode=False, obj={})
         except SystemExit:
             pass
         except Exception as e:
@@ -185,8 +186,6 @@ def start_repl(ctx):
 
 def main():
     """Entry point for the CLI."""
-    import urllib3
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     cli(obj={})
 
 

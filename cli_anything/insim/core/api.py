@@ -1,6 +1,9 @@
 """HTTP client for inSIM API v2."""
 import requests
-from typing import Any
+
+from cli_anything.insim import __version__
+
+TIMEOUT_SECONDS = 60
 
 
 class InsimAPIError(Exception):
@@ -23,7 +26,7 @@ class InsimAPI:
         self.session = requests.Session()
         self.session.headers.update({
             "Content-Type": "application/json",
-            "User-Agent": "insim-cli/1.0.0",
+            "User-Agent": f"insim-cli/{__version__}",
         })
 
     def post(self, endpoint: str, data: dict | None = None) -> dict:
@@ -38,25 +41,32 @@ class InsimAPI:
         url = f"{self.base_url}{endpoint}"
 
         try:
-            resp = self.session.post(url, json=payload, timeout=60, verify=False)
+            resp = self.session.post(url, json=payload, timeout=TIMEOUT_SECONDS)
+        except requests.exceptions.SSLError as e:
+            raise InsimAPIError(
+                f"TLS certificate verification failed for {self.base_url}: {e}. "
+                "For a self-signed dev server, point REQUESTS_CA_BUNDLE at its CA file.",
+                error_code="TLS_ERROR",
+            )
         except requests.ConnectionError:
-            raise InsimAPIError(f"Cannot connect to {self.base_url}. Is the server running?")
+            raise InsimAPIError(f"Cannot connect to {self.base_url}. Is the server running?", error_code="NETWORK_ERROR")
         except requests.Timeout:
-            raise InsimAPIError("Request timed out after 30 seconds.")
+            raise InsimAPIError(f"Request timed out after {TIMEOUT_SECONDS} seconds.", error_code="TIMEOUT")
 
         try:
             body = resp.json()
         except ValueError:
-            raise InsimAPIError(f"Invalid response from server (HTTP {resp.status_code})")
+            raise InsimAPIError(f"Invalid response from server (HTTP {resp.status_code})", error_code="INVALID_RESPONSE", status=resp.status_code)
 
-        if not body.get("success", False):
+        if not isinstance(body, dict) or not body.get("success", False):
+            body = body if isinstance(body, dict) else {}
             extra = {}
             if body.get("error_code") == "LICENSE_REQUIRED":
                 extra = {
-                    "subscription_type": body.get("subscription_type", ""),
-                    "upgrade_url": body.get("upgrade_url", ""),
-                    "feature": body.get("feature", ""),
+                    k: body[k] for k in ("subscription_type", "upgrade_url", "upgrade_hint", "feature") if k in body
                 }
+            if resp.headers.get("Retry-After"):
+                extra["retry_after"] = resp.headers["Retry-After"]
             raise InsimAPIError(
                 message=body.get("error", "Unknown error"),
                 error_code=body.get("error_code", "UNKNOWN"),

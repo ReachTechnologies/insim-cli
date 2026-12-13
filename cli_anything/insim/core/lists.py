@@ -2,7 +2,14 @@
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
-from cli_anything.insim.utils.output import output, print_error, print_table
+from cli_anything.insim.utils.output import (
+    confirm_option,
+    output,
+    print_error,
+    print_next_cursor,
+    print_table,
+    require_confirmation,
+)
 
 
 @click.group()
@@ -25,13 +32,14 @@ def lists_list():
             items = result.get("lists", [])
             rows = [
                 [
+                    li.get("id", ""),
                     li.get("name", ""),
-                    str(li.get("contacts", 0)),
-                    li.get("created", ""),
+                    str(li.get("contact_count", 0)),
+                    li.get("created_at", ""),
                 ]
                 for li in items
             ]
-            print_table(["Name", "Contacts", "Created"], rows)
+            print_table(["ID", "Name", "Contacts", "Created"], rows)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -53,7 +61,7 @@ def lists_create(name, desc):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"List '{name}' created.", fg="green"))
+            click.echo(click.style(f"List '{name}' created (ID {result.get('list', {}).get('id', '?')}).", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -61,21 +69,23 @@ def lists_create(name, desc):
 
 @lists.command("detail")
 @click.argument("id")
-@click.option("--limit", default=10, type=int, help="Max contacts to show.")
-def lists_detail(id, limit):
+@click.option("--limit", default=10, type=int, help="Max contacts to show (max 100).")
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def lists_detail(id, limit, cursor):
     """Show list details and members."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     try:
         api = require_auth()
-        result = api.post("/api/v2/lists/detail", {
-            "list_id": id,
-            "limit": limit,
-        })
+        data = {"list_id": id, "limit": limit}
+        if cursor:
+            data["cursor"] = cursor
+        result = api.post("/api/v2/lists/detail", data)
         if json_mode:
             output(result, json_mode=True)
         else:
             output(result, json_mode=False)
+            print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -83,19 +93,24 @@ def lists_detail(id, limit):
 
 @lists.command("update")
 @click.argument("id")
-@click.option("--name", default="", help="New list name.")
-@click.option("--desc", default="", help="New list description.")
+@click.option("--name", default=None, help="New list name.")
+@click.option("--desc", default=None, help='New list description ("" clears it).')
 def lists_update(id, name, desc):
-    """Update a contact list."""
+    """Update a contact list. Only the options given are changed."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    if name is None and desc is None:
+        raise click.UsageError("Give --name and/or --desc.")
+    if name is not None and not name.strip():
+        raise click.BadParameter("the list name cannot be empty.", param_hint="--name")
+    data = {"list_id": id}
+    if name is not None:
+        data["name"] = name
+    if desc is not None:
+        data["description"] = desc
     try:
         api = require_auth()
-        result = api.post("/api/v2/lists/update", {
-            "list_id": id,
-            "name": name,
-            "description": desc,
-        })
+        result = api.post("/api/v2/lists/update", data)
         if json_mode:
             output(result, json_mode=True)
         else:
@@ -107,13 +122,12 @@ def lists_update(id, name, desc):
 
 @lists.command("delete")
 @click.argument("id")
-@click.option("--confirm", is_flag=True, help="Skip confirmation prompt.")
+@confirm_option
 def lists_delete(id, confirm):
     """Delete a contact list."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    if not confirm:
-        click.confirm("Delete this list?", abort=True)
+    require_confirmation(confirm, "Delete this list?")
     try:
         api = require_auth()
         result = api.post("/api/v2/lists/delete", {
@@ -130,7 +144,7 @@ def lists_delete(id, confirm):
 
 @lists.command("add-contacts")
 @click.argument("id")
-@click.argument("contacts", nargs=-1)
+@click.argument("contacts", nargs=-1, required=True)
 def lists_add_contacts(id, contacts):
     """Add contacts to a list by ID."""
     ctx = click.get_current_context()
@@ -152,7 +166,7 @@ def lists_add_contacts(id, contacts):
 
 @lists.command("remove-contacts")
 @click.argument("id")
-@click.argument("contacts", nargs=-1)
+@click.argument("contacts", nargs=-1, required=True)
 def lists_remove_contacts(id, contacts):
     """Remove contacts from a list by ID."""
     ctx = click.get_current_context()

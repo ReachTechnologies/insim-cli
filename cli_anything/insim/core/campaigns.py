@@ -2,7 +2,14 @@
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
-from cli_anything.insim.utils.output import output, print_error, print_table
+from cli_anything.insim.utils.output import (
+    confirm_option,
+    output,
+    print_error,
+    print_next_cursor,
+    print_table,
+    require_confirmation,
+)
 
 
 @click.group()
@@ -12,30 +19,34 @@ def campaigns():
 
 
 @campaigns.command("list")
-@click.option("--limit", default=10, type=int, help="Max results to return.")
-def campaigns_list(limit):
+@click.option("--limit", default=10, type=int, help="Max results to return (max 100).")
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def campaigns_list(limit, cursor):
     """List SMS campaigns."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     try:
         api = require_auth()
-        result = api.post("/api/v2/campaigns", {
-            "limit": limit,
-        })
+        data = {"limit": limit}
+        if cursor:
+            data["cursor"] = cursor
+        result = api.post("/api/v2/campaigns", data)
         if json_mode:
             output(result, json_mode=True)
         else:
             items = result.get("campaigns", [])
             rows = [
                 [
+                    c.get("id", ""),
                     c.get("name", ""),
                     c.get("status", ""),
-                    str(c.get("sent", 0)),
-                    c.get("created", ""),
+                    str(c.get("recipients", 0)),
+                    c.get("created_at", ""),
                 ]
                 for c in items
             ]
-            print_table(["Name", "Status", "Sent", "Created"], rows)
+            print_table(["ID", "Name", "Status", "Recipients", "Created"], rows)
+            print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -43,22 +54,23 @@ def campaigns_list(limit):
 
 @campaigns.command("create")
 @click.option("--name", required=True, help="Campaign name.")
-@click.option("--message", required=True, help="SMS message body.")
+@click.option("--message", required=True, help="SMS message body (use [link] with --url).")
+@click.option("--url", default="", help="Tracked URL, inserted where the message contains [link].")
 @click.option("--list", "list_id", default="", help="Target list ID.")
 @click.option("--contacts", default="", help="Comma-separated contact IDs.")
 @click.option("--phones", default="", help="Comma-separated phone numbers.")
-@click.option("--priority", default=0, type=int, help="Campaign priority.")
-def campaigns_create(name, message, list_id, contacts, phones, priority):
+@click.option("--priority", default=None, type=int, help="Campaign priority (server default 1).")
+def campaigns_create(name, message, url, list_id, contacts, phones, priority):
     """Create a new SMS campaign."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     try:
         api = require_auth()
-        payload = {
-            "name": name,
-            "message": message,
-            "priority": priority,
-        }
+        payload = {"name": name, "message": message}
+        if url:
+            payload["url"] = url
+        if priority is not None:
+            payload["priority"] = priority
         if list_id:
             payload["list_id"] = list_id
         if contacts:
@@ -69,7 +81,11 @@ def campaigns_create(name, message, list_id, contacts, phones, priority):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Campaign '{name}' created.", fg="green"))
+            campaign = result.get("campaign", {})
+            click.echo(click.style(
+                f"Campaign '{name}' created (ID {campaign.get('id', '?')}, {campaign.get('recipients', 0)} recipient(s)).",
+                fg="green",
+            ))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -97,13 +113,12 @@ def campaigns_detail(id):
 
 @campaigns.command("cancel")
 @click.argument("id")
-@click.option("--confirm", is_flag=True, help="Skip confirmation prompt.")
+@confirm_option
 def campaigns_cancel(id, confirm):
     """Cancel a campaign."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    if not confirm:
-        click.confirm("Cancel this campaign?", abort=True)
+    require_confirmation(confirm, "Cancel this campaign?")
     try:
         api = require_auth()
         result = api.post("/api/v2/campaigns/cancel", {
@@ -120,13 +135,12 @@ def campaigns_cancel(id, confirm):
 
 @campaigns.command("start")
 @click.argument("id")
-@click.option("--confirm", is_flag=True, help="Skip confirmation prompt.")
+@confirm_option
 def campaigns_start(id, confirm):
     """Launch a campaign. This will send SMS messages."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    if not confirm:
-        click.confirm("Launch campaign? This will send SMS.", abort=True)
+    require_confirmation(confirm, "Launch campaign? This will send SMS.")
     try:
         api = require_auth()
         result = api.post("/api/v2/campaigns/start", {

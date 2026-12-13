@@ -1,19 +1,27 @@
-"""Contacts commands: search, list, update, tag."""
+"""Contacts commands: add, import, search, list, tag, delete."""
+import csv
+
 import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
 from cli_anything.insim.utils.output import (
+    confirm_option,
     output,
     print_contact,
     print_error,
+    print_next_cursor,
     print_table,
-    truncate,
+    require_confirmation,
 )
+
+CONTACT_FIELDS = ("firstname", "lastname", "phone_number", "email", "address")
+# shortcut: fixed batch size, no documented server limit; tune if the API publishes one.
+IMPORT_BATCH_SIZE = 500
 
 
 @click.group()
 def contacts():
-    """Manage contacts: search, list, update, tag."""
+    """Manage contacts: add/update, import, search, list, tag, delete."""
     pass
 
 
@@ -21,8 +29,8 @@ def contacts():
 @click.option("--search", default="", help="Filter contacts by text.")
 @click.option("--limit", default=10, type=int, help="Max results to return.")
 @click.option("--cursor", default="", help="Pagination cursor.")
-@click.option("--sort", default="", help="Sort field.")
-@click.option("--order", default="", help="Sort order (asc/desc).")
+@click.option("--sort", default="", type=click.Choice(["", "date_add", "lastname", "firstname"]), help="Sort field.")
+@click.option("--order", default="", type=click.Choice(["", "asc", "desc"]), help="Sort order.")
 def contacts_list(search, limit, cursor, sort, order):
     """List contacts with optional filtering and pagination."""
     ctx = click.get_current_context()
@@ -45,6 +53,7 @@ def contacts_list(search, limit, cursor, sort, order):
             items = result.get("contacts", [])
             rows = [
                 [
+                    c.get("id", ""),
                     c.get("lastname", ""),
                     c.get("firstname", ""),
                     c.get("phone_number", ""),
@@ -52,7 +61,8 @@ def contacts_list(search, limit, cursor, sort, order):
                 ]
                 for c in items
             ]
-            print_table(["Lastname", "Firstname", "Phone", "Email"], rows)
+            print_table(["ID", "Lastname", "Firstname", "Phone", "Email"], rows)
+            print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -155,13 +165,12 @@ def contacts_switch_pro(id, pro):
 
 @contacts.command("delete")
 @click.argument("id")
-@click.option("--confirm", is_flag=True, help="Skip confirmation prompt.")
+@confirm_option
 def contacts_delete(id, confirm):
     """Delete a contact by ID."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    if not confirm:
-        click.confirm("Delete contact?", abort=True)
+    require_confirmation(confirm, "Delete contact?")
     try:
         api = require_auth()
         result = api.post("/api/v2/contacts/delete", {"id_contact": id})
@@ -176,7 +185,7 @@ def contacts_delete(id, confirm):
 
 @contacts.command("tags-add")
 @click.argument("id")
-@click.argument("tags", nargs=-1)
+@click.argument("tags", nargs=-1, required=True)
 def contacts_tags_add(id, tags):
     """Add tags to a contact."""
     ctx = click.get_current_context()
@@ -199,7 +208,7 @@ def contacts_tags_add(id, tags):
 
 @contacts.command("tags-remove")
 @click.argument("id")
-@click.argument("tags", nargs=-1)
+@click.argument("tags", nargs=-1, required=True)
 def contacts_tags_remove(id, tags):
     """Remove tags from a contact."""
     ctx = click.get_current_context()
@@ -231,4 +240,78 @@ def contacts_custom_fields():
         output(result, json_mode=json_mode)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
+        raise SystemExit(1)
+
+
+@contacts.command("add")
+@click.argument("phone")
+@click.option("--firstname", default="", help="First name.")
+@click.option("--lastname", default="", help="Last name.")
+@click.option("--email", default="", help="Email address.")
+@click.option("--address", default="", help="Postal address.")
+def contacts_add(phone, firstname, lastname, email, address):
+    """Create a contact, or update the one with this phone number."""
+    ctx = click.get_current_context()
+    json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    values = {"phone_number": phone, "firstname": firstname, "lastname": lastname, "email": email, "address": address}
+    contact = {k: v for k, v in values.items() if v}
+    try:
+        api = require_auth()
+        result = api.post("/api/v2/addcontacts", {"contacts": [contact]})
+        if json_mode:
+            output(result, json_mode=True)
+        else:
+            click.echo(click.style(f"Contact {phone} saved.", fg="green"))
+            if result.get("result"):
+                output(result["result"])
+    except InsimAPIError as e:
+        print_error(e.error_code, str(e), e.field, e.extra)
+        raise SystemExit(1)
+
+
+def _read_contacts_csv(file) -> list[dict]:
+    """Read contacts from a CSV with a header row; 'phone' is accepted for phone_number."""
+    contacts_out, missing = [], []
+    for line_no, row in enumerate(csv.DictReader(file), start=2):
+        row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        if "phone" in row and not row.get("phone_number"):
+            row["phone_number"] = row["phone"]
+        contact = {k: row[k] for k in CONTACT_FIELDS if row.get(k)}
+        if "phone_number" not in contact:
+            missing.append(line_no)
+        contacts_out.append(contact)
+    if missing:
+        print_error("VALIDATION_ERROR", f"No phone number on CSV line(s): {', '.join(map(str, missing))}. Nothing was imported.", "phone_number")
+        raise SystemExit(1)
+    if not contacts_out:
+        print_error("VALIDATION_ERROR", "The CSV file has no data rows.")
+        raise SystemExit(1)
+    return contacts_out
+
+
+@contacts.command("import")
+@click.argument("file", type=click.File("r", encoding="utf-8-sig"))
+def contacts_import(file):
+    """Import contacts from a CSV file (create or update by phone number).
+
+    Header row required. Columns: phone_number (or phone), firstname,
+    lastname, email, address. Use - to read from stdin.
+    """
+    ctx = click.get_current_context()
+    json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    rows = _read_contacts_csv(file)
+    results, imported = [], 0
+    try:
+        api = require_auth()
+        for start in range(0, len(rows), IMPORT_BATCH_SIZE):
+            result = api.post("/api/v2/addcontacts", {"contacts": rows[start:start + IMPORT_BATCH_SIZE]})
+            imported += result.get("contacts_count", 0)
+            results.append(result.get("result"))
+        if json_mode:
+            output({"success": True, "contacts_count": imported, "results": results}, json_mode=True)
+        else:
+            click.echo(click.style(f"Imported {imported} contact(s).", fg="green"))
+    except InsimAPIError as e:
+        # Earlier batches are already saved; say how far we got.
+        print_error(e.error_code, f"{e} ({imported} contact(s) imported before the error)", e.field, e.extra)
         raise SystemExit(1)
