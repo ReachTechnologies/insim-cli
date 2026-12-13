@@ -29,6 +29,7 @@ from cli_anything.insim.core.qualifications import qualifications
 from cli_anything.insim.core.account import account
 from cli_anything.insim.core.lists import lists
 from cli_anything.insim.core.campaigns import campaigns
+from cli_anything.insim.core.call_campaigns import call_campaigns
 from cli_anything.insim.core.templates import templates
 from cli_anything.insim.core.stats import stats
 
@@ -119,6 +120,7 @@ cli.add_command(qualifications)
 cli.add_command(account)
 cli.add_command(lists)
 cli.add_command(campaigns)
+cli.add_command(call_campaigns)
 cli.add_command(templates)
 cli.add_command(stats)
 

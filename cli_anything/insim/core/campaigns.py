@@ -9,6 +9,7 @@ from cli_anything.insim.utils.output import (
     print_next_cursor,
     print_table,
     require_confirmation,
+    truncate,
 )
 
 
@@ -150,6 +151,48 @@ def campaigns_start(id, confirm):
             output(result, json_mode=True)
         else:
             click.echo(click.style("Campaign launched.", fg="green"))
+    except InsimAPIError as e:
+        print_error(e.error_code, str(e), e.field, e.extra)
+        raise SystemExit(1)
+
+
+STATS_FILTERS = ["all", "delivered", "not_delivered", "clicked", "no_click", "replied", "no_reply", "clicked_no_reply"]
+
+
+@campaigns.command("stats")
+@click.argument("id")
+@click.option("--filter", "row_filter", type=click.Choice(STATS_FILTERS), default="all",
+              help="Which recipients to list (stats always cover the whole campaign).")
+@click.option("--limit", default=20, type=int, help="Max recipients to show (max 100).")
+@click.option("--cursor", default="", help="Pagination cursor from the previous page.")
+def campaigns_stats(id, row_filter, limit, cursor):
+    """Show campaign results: delivery, clicks, replies, per recipient."""
+    ctx = click.get_current_context()
+    json_mode = ctx.obj.get("json", False) if ctx.obj else False
+    data = {"campaign_id": id, "filter": row_filter, "limit": limit}
+    if cursor:
+        data["cursor"] = cursor
+    try:
+        api = require_auth()
+        result = api.post("/api/v2/campaigns/stats", data)
+        if json_mode:
+            output(result, json_mode=True)
+            return
+        s = result.get("stats", {})
+        click.echo(click.style(result.get("campaign", {}).get("name", ""), bold=True))
+        click.echo(f"  Sent: {s.get('sent', 0)}/{s.get('total', 0)}  Delivered: {s.get('delivered', 0)} "
+                   f"({s.get('delivery_rate', 0)}%)  Failed: {s.get('failed', 0)}  Pending: {s.get('pending', 0)}")
+        click.echo(f"  Clicks: {s.get('unique_clicks', 0)} unique ({s.get('unique_click_rate', 0)}%), "
+                   f"{s.get('total_clicks', 0)} total  Replies: {s.get('replies', 0)} ({s.get('reply_rate', 0)}%)  "
+                   f"Stopped: {s.get('stopped', 0)}")
+        rows = [
+            [r.get("phone_number", ""), f"{r.get('firstname', '')} {r.get('lastname', '')}".strip(),
+             r.get("delivery_status", ""), str(r.get("click_count", 0)),
+             truncate(r.get("reply_text") or "", 40) if r.get("replied") else "-", "STOP" if r.get("stopped") else ""]
+            for r in result.get("recipients", [])
+        ]
+        print_table(["Phone", "Name", "Delivery", "Clicks", "Reply", ""], rows)
+        print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)

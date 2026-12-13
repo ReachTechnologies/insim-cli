@@ -110,7 +110,7 @@ def print_contact(c: dict) -> None:
     pro = "PRO" if c.get("pro") else "PERSO"
     tags = ", ".join(c.get("tags", [])) or "-"
     click.echo(f"  {click.style(name, bold=True)}  {phone}  {email}")
-    click.echo(f"  {pro}  Tags: {tags}")
+    click.echo(f"  {pro}  Tags: {tags}  ID: {c.get('id') or '-'}")
     score = c.get("score")
     if score is not None:
         match_type = c.get("match_type", "")

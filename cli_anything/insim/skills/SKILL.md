@@ -121,6 +121,17 @@ insim --json account info
 | `insim campaigns detail ID` | Campaign details |
 | `insim campaigns cancel ID --confirm` | Cancel a campaign |
 | `insim campaigns start ID --confirm` | Launch a campaign (sends SMS!) |
+| `insim campaigns stats ID` | Results and per-recipient rows (--filter all/delivered/not_delivered/clicked/no_click/replied/no_reply/clicked_no_reply, --limit, --cursor) |
+
+### Call campaigns
+| Command | Description |
+|---------|-------------|
+| `insim call-campaigns list` | List call campaigns (--limit, --cursor) |
+| `insim call-campaigns create --name X --list LIST_ID` | Create one on a contact list (--desc, --min-duration SECONDS: a call counts only if longer) |
+| `insim call-campaigns detail ID` | Members with `called`, `called_back`, `sms_sent`, `sms_received` (--limit, --cursor) |
+| `insim call-campaigns update ID` | Change --name, --desc, --list, --min-duration (only the options given change) |
+| `insim call-campaigns delete ID --confirm` | Delete a call campaign |
+| `insim call-campaigns stats ID` | Counts and rates over all members (`untouched` = no call, no SMS) |
 
 ### Templates
 | Command | Description |
@@ -596,6 +607,37 @@ insim calls qualify "CALL_ID_2" --option "CALLBACK_OPTION_ID" --notes "Call back
 # 4. View stats
 insim qualifications stats
 ```
+
+---
+
+### Workflow 26: Follow up an SMS campaign
+
+**Context:** The campaign was sent; the user wants to act on the results.
+
+```bash
+# Overall results plus the people who clicked but did not reply
+insim --json campaigns stats "CAMPAIGN_ID" --filter clicked_no_reply --limit 100
+```
+
+Each row has `phone_number`, `contact_id` (null if not a saved contact), `delivery_status`, `click_count`,
+`replied`, `reply_text`, `stopped`. Then:
+- read a conversation: `insim --json sms conversation PHONE`
+- re-target the segment: `insim --json lists create "Clicked, no reply"` then `insim lists add-contacts LIST_ID C1 C2 ...`
+- never re-target rows with `stopped: true` (they opted out)
+
+Stats are premium: a free account gets `LICENSE_REQUIRED`.
+
+---
+
+### Workflow 27: Call campaign on a list
+
+```bash
+insim --json call-campaigns create --name "Call back December leads" --list "LIST_ID" --min-duration 30
+insim --json call-campaigns detail "CALL_CAMPAIGN_ID" --limit 100   # who still needs a call
+insim --json call-campaigns stats "CALL_CAMPAIGN_ID"
+```
+
+Members with all four flags false (`untouched` in stats) have not been reached yet.
 
 ---
 

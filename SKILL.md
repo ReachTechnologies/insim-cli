@@ -78,6 +78,17 @@ export INSIM_ACCESS_KEY="your_access_key"
 | `insim campaigns detail ID` | Campaign details |
 | `insim campaigns start ID --confirm` | Launch campaign |
 | `insim campaigns cancel ID --confirm` | Cancel campaign |
+| `insim campaigns stats ID` | Results: delivery, clicks, replies, per recipient (--filter all/delivered/not_delivered/clicked/no_click/replied/no_reply/clicked_no_reply, --limit, --cursor) |
+
+### Call campaigns
+| Command | Description |
+|---------|-------------|
+| `insim call-campaigns list` | List call campaigns (--limit, --cursor) |
+| `insim call-campaigns create --name X --list LIST_ID` | Create one on a contact list (--desc, --min-duration SECONDS) |
+| `insim call-campaigns detail ID` | Members with called / called back / SMS sent / SMS received (--limit, --cursor) |
+| `insim call-campaigns update ID --name X` | Change name, --desc, --list, --min-duration (only the options given change) |
+| `insim call-campaigns delete ID --confirm` | Delete a call campaign |
+| `insim call-campaigns stats ID` | Counts and rates over all members |
 
 ### Lists
 | Command | Description |

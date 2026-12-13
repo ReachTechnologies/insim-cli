@@ -52,7 +52,8 @@ That's it. You're ready.
 | **Contacts** | `list`, `add`, `import`, `search`, `find-phone`, `detail`, `delete`, `tags-add`, `tags-remove`, `switch-pro`, `custom-fields` | Full CRM from the terminal |
 | **SMS** | `list`, `detail`, `conversation`, `send`, `send-batch`, `delivery-status` | Send, schedule, receive, and track SMS |
 | **Calls** | `list`, `qualify`, `clictocall` | Call log, qualification, click-to-call |
-| **Campaigns** | `list`, `create`, `detail`, `start`, `cancel` | Mass SMS campaigns |
+| **Campaigns** | `list`, `create`, `detail`, `start`, `cancel`, `stats` | Mass SMS campaigns and their results (delivery, clicks, replies) |
+| **Call campaigns** | `list`, `create`, `detail`, `update`, `delete`, `stats` | Call through a contact list and track who was called, called back or texted |
 | **Lists** | `list`, `create`, `detail`, `update`, `delete`, `add-contacts`, `remove-contacts`, `add-all` | Contact list management |
 | **Templates** | `list`, `create`, `update`, `delete`, `send` | Reusable message templates |
 | **Qualifications** | `list`, `options`, `options-create`, `options-update`, `options-delete`, `stats` | Call qualification system |
@@ -96,6 +97,17 @@ insim lists add-all "LIST_ID"
 # Create and launch the campaign
 insim campaigns create --name "Spring 2026" --message "20% off this week! [link]" --url "https://example.com/promo" --list "LIST_ID"
 insim campaigns start "CAMPAIGN_ID" --confirm
+
+# Then follow up: who clicked but did not reply?
+insim campaigns stats "CAMPAIGN_ID" --filter clicked_no_reply
+```
+
+### Run a call campaign on a list
+
+```bash
+insim call-campaigns create --name "Call back December leads" --list "LIST_ID" --min-duration 30
+insim call-campaigns detail "CALL_CAMPAIGN_ID"   # per member: called, called back, SMS sent/received
+insim call-campaigns stats "CALL_CAMPAIGN_ID"
 ```
 
 ### Check your stats

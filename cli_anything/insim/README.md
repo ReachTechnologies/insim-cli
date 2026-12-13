@@ -90,6 +90,13 @@ insim lists add-all LIST_ID
 # Create and launch a campaign
 insim campaigns create --name "Spring Promo" --message "20% off this week! [link]" --url "https://your-site.com/promo" --list LIST_ID
 insim campaigns start CAMPAIGN_ID   # asks for confirmation; add --confirm in scripts
+
+# Results: delivery, clicks, replies; list who clicked without replying
+insim campaigns stats CAMPAIGN_ID --filter clicked_no_reply
+
+# Call campaign: follow a list by phone
+insim call-campaigns create --name "Call back leads" --list LIST_ID --min-duration 30
+insim call-campaigns stats CALL_CAMPAIGN_ID
 ```
 
 ### Track Calls
@@ -185,7 +192,8 @@ insim> exit
 | **Qualifications** | `list`, `options`, `options-create`, `options-update`, `options-delete`, `stats` |
 | **Account** | `info`, `webhooks-get`, `webhooks-set` (only the options given change) |
 | **Lists** | `list`, `create`, `detail`, `update`, `delete`, `add-contacts`, `remove-contacts`, `add-all` |
-| **Campaigns** | `list`, `create`, `detail`, `cancel`, `start` |
+| **Campaigns** | `list`, `create`, `detail`, `cancel`, `start`, `stats` |
+| **Call campaigns** | `list`, `create`, `detail`, `update`, `delete`, `stats` |
 | **Templates** | `list`, `create`, `update`, `delete`, `send` |
 | **Stats** | `overview`, `clicks` |
 

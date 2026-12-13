@@ -84,7 +84,12 @@ def lists_detail(id, limit, cursor):
         if json_mode:
             output(result, json_mode=True)
         else:
-            output(result, json_mode=False)
+            li = result.get("list", {})
+            click.echo(click.style(f"{li.get('name', '')}  (ID {li.get('id', id)})", bold=True))
+            click.echo(f"  {li.get('contact_count', 0)} contact(s)")
+            rows = [[c.get("id", ""), c.get("lastname", ""), c.get("firstname", ""), c.get("phone_number", "")]
+                    for c in result.get("contacts", [])]
+            print_table(["ID", "Lastname", "Firstname", "Phone"], rows)
             print_next_cursor(result)
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)

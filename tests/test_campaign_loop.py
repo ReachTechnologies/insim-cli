@@ -1,0 +1,115 @@
+"""Campaign stats, call campaigns and the changed lists/detail output (API mocked)."""
+import json
+
+import pytest
+
+CALL_CAMPAIGN = {"id": "cc1", "name": "Leads", "list_id": "l1", "list_name": "Dec", "min_call_duration": 30,
+                 "members": 12, "description": "renewal"}
+
+
+def test_campaigns_stats_payload_and_output(api, run):
+    api.reply({"success": True, "campaign": {"name": "Promo"},
+               "stats": {"total": 3, "sent": 3, "delivered": 3, "delivery_rate": 100, "unique_clicks": 1,
+                         "replies": 1, "reply_rate": 33.33},
+               "has_more": True, "cursor": "NEXT",
+               "recipients": [{"phone_number": "+331", "firstname": "Jane", "lastname": "Doe",
+                               "delivery_status": "delivered", "click_count": 2, "replied": True,
+                               "reply_text": "Yes, interested", "stopped": False}]})
+    res = run("campaigns", "stats", "k1", "--filter", "clicked_no_reply", "--limit", "5", "--cursor", "C")
+    assert res.exit_code == 0, res.output
+    assert api.endpoint == "/api/v2/campaigns/stats"
+    assert api.last == {"campaign_id": "k1", "filter": "clicked_no_reply", "limit": 5, "cursor": "C"}
+    for text in ("Promo", "Delivered: 3 (100%)", "Jane Doe", "Yes, interested", "--cursor NEXT"):
+        assert text in res.output
+
+
+def test_campaigns_stats_rejects_unknown_filter(api, run):
+    assert run("campaigns", "stats", "k1", "--filter", "bogus").exit_code == 2
+    assert api.calls == []
+
+
+def test_campaigns_stats_license_error_json(api, run):
+    api.reply({"success": False, "error_code": "LICENSE_REQUIRED", "error": "Premium", "feature": "campaign_stats",
+               "upgrade_url": "https://up", "upgrade_hint": "Upgrade"}, status=403)
+    res = run("--json", "campaigns", "stats", "k1")
+    assert res.exit_code == 1
+    assert json.loads(res.stdout)["feature"] == "campaign_stats"
+
+
+def test_call_campaigns_list(api, run):
+    api.reply({"success": True, "call_campaigns": [CALL_CAMPAIGN], "has_more": False, "cursor": None})
+    res = run("call-campaigns", "list", "--cursor", "C")
+    assert api.last == {"limit": 10, "cursor": "C"}
+    assert "cc1" in res.output and "Dec" in res.output
+
+
+def test_call_campaigns_create(api, run):
+    api.reply({"success": True, "call_campaign": CALL_CAMPAIGN}, status=201)
+    res = run("call-campaigns", "create", "--name", "Leads", "--list", "l1", "--min-duration", "30")
+    assert res.exit_code == 0, res.output
+    assert api.endpoint == "/api/v2/call_campaigns/create"
+    assert api.last == {"name": "Leads", "list_id": "l1", "min_call_duration": 30}
+    assert "cc1" in res.output
+
+
+def test_call_campaigns_create_rejects_negative_duration(api, run):
+    assert run("call-campaigns", "create", "--name", "N", "--list", "l1", "--min-duration", "-1").exit_code == 2
+    assert api.calls == []
+
+
+def test_call_campaigns_detail(api, run):
+    api.reply({"success": True, "call_campaign": CALL_CAMPAIGN, "has_more": True, "cursor": "NEXT",
+               "members": [{"phone_number": "+331", "firstname": "Jane", "called": True, "sms_received": True}]})
+    res = run("call-campaigns", "detail", "cc1", "--limit", "5")
+    assert api.last == {"campaign_id": "cc1", "limit": 5}
+    assert "+331" in res.output and "yes" in res.output and "--cursor NEXT" in res.output
+
+
+def test_call_campaigns_update_is_partial(api, run):
+    api.reply({"success": True, "call_campaign": CALL_CAMPAIGN})
+    assert run("call-campaigns", "update", "cc1", "--desc", "", "--min-duration", "0").exit_code == 0
+    assert api.last == {"campaign_id": "cc1", "description": "", "min_call_duration": 0}
+
+
+@pytest.mark.parametrize("args", [(), ("--name", " ")])
+def test_call_campaigns_update_refuses_nothing_or_empty_name(api, run, args):
+    assert run("call-campaigns", "update", "cc1", *args).exit_code == 2
+    assert api.calls == []
+
+
+def test_call_campaigns_delete_needs_confirmation(api, run):
+    res = run("--json", "call-campaigns", "delete", "cc1")
+    assert json.loads(res.stdout)["error_code"] == "CONFIRMATION_REQUIRED"
+    assert api.calls == []
+    assert run("call-campaigns", "delete", "cc1", "--yes").exit_code == 0
+    assert api.last == {"campaign_id": "cc1"}
+
+
+def test_call_campaigns_stats(api, run):
+    api.reply({"success": True, "call_campaign": CALL_CAMPAIGN,
+               "stats": {"members": 12, "called": 5, "called_rate": 41.67, "untouched": 6}})
+    res = run("call-campaigns", "stats", "cc1")
+    assert api.endpoint == "/api/v2/call_campaigns/stats"
+    assert "Called: 5 (41.67%)" in res.output and "Untouched: 6" in res.output
+
+
+@pytest.mark.parametrize("args", [("list",), ("create", "--name", "N", "--list", "l1"), ("detail", "cc1"),
+                                  ("update", "cc1", "--name", "N"), ("delete", "cc1", "-y"), ("stats", "cc1")])
+def test_call_campaigns_json_errors(api, run, args):
+    api.reply({"success": False, "error": "Gone", "error_code": "NOT_FOUND", "field": "call_campaign"}, status=404)
+    res = run("--json", "call-campaigns", *args)
+    assert res.exit_code == 1
+    assert json.loads(res.stdout)["error_code"] == "NOT_FOUND"
+
+
+def test_lists_detail_shows_paged_members(api, run):
+    api.reply({"success": True, "list": {"id": "l1", "name": "Dec", "contact_count": 609},
+               "contacts": [{"id": "c1", "lastname": "Doe", "firstname": "Jane", "phone_number": "+331"}],
+               "has_more": True, "cursor": "NEXT"})
+    res = run("lists", "detail", "l1")
+    assert "609 contact(s)" in res.output and "c1" in res.output and "--cursor NEXT" in res.output
+
+
+def test_find_phone_shows_contact_id(api, run):
+    api.reply({"success": True, "contacts": [{"id": "c42", "firstname": "Jane", "phone_number": "+331"}]})
+    assert "ID: c42" in run("contacts", "find-phone", "+331").output
