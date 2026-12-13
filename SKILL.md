@@ -32,8 +32,8 @@ export INSIM_ACCESS_KEY="your_access_key"
 | Command | Description |
 |---------|-------------|
 | `insim contacts list` | List contacts (--search, --limit, --cursor, --sort, --order) |
-| `insim contacts add PHONE --firstname F --lastname L` | Create or update a contact (by phone; --email, --address) |
-| `insim contacts import FILE.csv` | Import contacts from CSV (header: phone_number or phone, firstname, lastname, email, address) |
+| `insim contacts add PHONE --firstname F --lastname L` | Create or update a contact by phone (--email, --address, --company; omitted options are kept, "" clears) |
+| `insim contacts import FILE.csv` | Import contacts from CSV (header: phone_number or phone, firstname, lastname, email, address, company) |
 | `insim contacts search NAME` | Smart search by name |
 | `insim contacts find-phone PHONE` | Find contact by phone number |
 | `insim contacts detail ID` | Full contact details |

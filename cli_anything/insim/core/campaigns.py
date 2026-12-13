@@ -180,8 +180,10 @@ def campaigns_stats(id, row_filter, limit, cursor):
             return
         s = result.get("stats", {})
         click.echo(click.style(result.get("campaign", {}).get("name", ""), bold=True))
-        click.echo(f"  Sent: {s.get('sent', 0)}/{s.get('total', 0)}  Delivered: {s.get('delivered', 0)} "
-                   f"({s.get('delivery_rate', 0)}%)  Failed: {s.get('failed', 0)}  Pending: {s.get('pending', 0)}")
+        # The four counts partition the recipients; "sent" means still waiting for a receipt.
+        click.echo(f"  Recipients: {s.get('total', 0)}  Delivered: {s.get('delivered', 0)} ({s.get('delivery_rate', 0)}%)"
+                   f"  Awaiting receipt: {s.get('sent', 0)}  Failed: {s.get('failed', 0)}"
+                   f"  Not sent yet: {s.get('pending', 0)}")
         click.echo(f"  Clicks: {s.get('unique_clicks', 0)} unique ({s.get('unique_click_rate', 0)}%), "
                    f"{s.get('total_clicks', 0)} total  Replies: {s.get('replies', 0)} ({s.get('reply_rate', 0)}%)  "
                    f"Stopped: {s.get('stopped', 0)}")

@@ -9,7 +9,7 @@ CALL_CAMPAIGN = {"id": "cc1", "name": "Leads", "list_id": "l1", "list_name": "De
 
 def test_campaigns_stats_payload_and_output(api, run):
     api.reply({"success": True, "campaign": {"name": "Promo"},
-               "stats": {"total": 3, "sent": 3, "delivered": 3, "delivery_rate": 100, "unique_clicks": 1,
+               "stats": {"total": 3, "sent": 0, "delivered": 3, "delivery_rate": 100, "unique_clicks": 1,
                          "replies": 1, "reply_rate": 33.33},
                "has_more": True, "cursor": "NEXT",
                "recipients": [{"phone_number": "+331", "firstname": "Jane", "lastname": "Doe",
@@ -19,7 +19,8 @@ def test_campaigns_stats_payload_and_output(api, run):
     assert res.exit_code == 0, res.output
     assert api.endpoint == "/api/v2/campaigns/stats"
     assert api.last == {"campaign_id": "k1", "filter": "clicked_no_reply", "limit": 5, "cursor": "C"}
-    for text in ("Promo", "Delivered: 3 (100%)", "Jane Doe", "Yes, interested", "--cursor NEXT"):
+    for text in ("Promo", "Recipients: 3", "Delivered: 3 (100%)", "Awaiting receipt: 0", "Jane Doe",
+                 "Yes, interested", "--cursor NEXT"):
         assert text in res.output
 
 
@@ -138,3 +139,13 @@ def test_contacts_add_does_not_echo_backend_payload(api, run):
                "result": {"data": {"contact": [{"firstname": "Last", "lastname": "First"}]}}})
     out = run("contacts", "add", "+331", "--firstname", "First", "--lastname", "Last").output
     assert out.strip() == "Contact +331 saved."
+
+
+def test_contacts_add_keeps_omitted_and_clears_empty(api, run):
+    assert run("contacts", "add", "+331", "--email", "", "--company", "ACME").exit_code == 0
+    assert api.last == {"contacts": [{"phone_number": "+331", "email": "", "company": "ACME"}]}
+
+
+def test_contacts_import_accepts_company(api, run, write_file):
+    run("contacts", "import", write_file("c.csv", "phone,company\n+331,ACME\n"))
+    assert api.last == {"contacts": [{"phone_number": "+331", "company": "ACME"}]}

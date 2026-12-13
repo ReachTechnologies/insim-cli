@@ -14,7 +14,7 @@ from cli_anything.insim.utils.output import (
     require_confirmation,
 )
 
-CONTACT_FIELDS = ("firstname", "lastname", "phone_number", "email", "address")
+CONTACT_FIELDS = ("firstname", "lastname", "phone_number", "email", "address", "company")
 # shortcut: fixed batch size, no documented server limit; tune if the API publishes one.
 IMPORT_BATCH_SIZE = 500
 
@@ -245,20 +245,21 @@ def contacts_custom_fields():
 
 @contacts.command("add")
 @click.argument("phone")
-@click.option("--firstname", default="", help="First name.")
-@click.option("--lastname", default="", help="Last name.")
-@click.option("--email", default="", help="Email address.")
-@click.option("--address", default="", help="Postal address.")
-def contacts_add(phone, firstname, lastname, email, address):
+@click.option("--firstname", default=None, help="First name.")
+@click.option("--lastname", default=None, help="Last name.")
+@click.option("--email", default=None, help="Email address.")
+@click.option("--address", default=None, help="Postal address.")
+@click.option("--company", default=None, help="Company.")
+def contacts_add(phone, **fields):
     """Create a contact, or update the one with this phone number.
 
-    On update the server rewrites the contact: give every field you want to
-    keep (omitted fields such as firstname or email are cleared).
+    On update, options you omit keep their value and "" clears a field.
+    Use the international format (+33...): a local number (06...) does not
+    match the existing contact, whose omitted fields are then emptied.
     """
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
-    values = {"phone_number": phone, "firstname": firstname, "lastname": lastname, "email": email, "address": address}
-    contact = {k: v for k, v in values.items() if v}
+    contact = {"phone_number": phone, **{k: v for k, v in fields.items() if v is not None}}
     try:
         api = require_auth()
         result = api.post("/api/v2/addcontacts", {"contacts": [contact]})
@@ -297,7 +298,8 @@ def contacts_import(file):
     """Import contacts from a CSV file (create or update by phone number).
 
     Header row required. Columns: phone_number (or phone), firstname,
-    lastname, email, address. Use - to read from stdin.
+    lastname, email, address, company. Empty cells leave the stored value
+    unchanged. Use - to read from stdin.
     """
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False

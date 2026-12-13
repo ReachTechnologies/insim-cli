@@ -77,7 +77,7 @@ insim sms send "+33600000000" "Meeting confirmed for tomorrow at 2pm"
 
 ```bash
 insim contacts add "+33600000000" --firstname Marie --lastname Dupont
-insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address
+insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address, company
 ```
 
 ### Find a contact and read the conversation

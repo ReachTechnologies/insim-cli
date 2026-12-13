@@ -55,8 +55,8 @@ insim --json account info
 | Command | Description |
 |---------|-------------|
 | `insim contacts list` | List contacts (--search, --limit, --cursor, --sort, --order) |
-| `insim contacts add PHONE` | Create or update a contact by phone (--firstname, --lastname, --email, --address) |
-| `insim contacts import FILE.csv` | Import a CSV (header: phone_number or phone, firstname, lastname, email, address) |
+| `insim contacts add PHONE` | Create or update a contact by phone (--firstname, --lastname, --email, --address, --company; omitted options are kept, "" clears; use +33… format) |
+| `insim contacts import FILE.csv` | Import a CSV (header: phone_number or phone, firstname, lastname, email, address, company) |
 | `insim contacts search NAME` | Smart search by name (handles typos, inversions) |
 | `insim contacts find-phone PHONE` | Find contact by phone number |
 | `insim contacts detail ID` | Full contact details |
@@ -619,7 +619,8 @@ insim qualifications stats
 insim --json campaigns stats "CAMPAIGN_ID" --filter clicked_no_reply --limit 100
 ```
 
-Each row has `phone_number`, `contact_id` (null if not a saved contact), `delivery_status`, `click_count`,
+`stats.delivered`, `sent` (sent, still awaiting a delivery receipt), `failed` and `pending` (not sent yet) add up to
+`stats.total`. Each row has `phone_number`, `contact_id` (null if not a saved contact), `delivery_status`, `click_count`,
 `replied`, `reply_text`, `stopped`. Then:
 - read a conversation: `insim --json sms conversation PHONE`
 - re-target the segment: `insim --json lists create "Clicked, no reply"` then `insim lists add-contacts LIST_ID C1 C2 ...`

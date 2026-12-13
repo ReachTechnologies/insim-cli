@@ -74,7 +74,7 @@ insim contacts find-phone "0612345678"
 
 # Add or update a contact (by phone number), or import a CSV
 insim contacts add "+33612345678" --firstname Marie --lastname Dupont
-insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address
+insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address, company
 
 # Tag contacts for segmentation
 insim contacts tags-add CONTACT_ID vip premium
