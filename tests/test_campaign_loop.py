@@ -189,3 +189,19 @@ def test_add_rejected_contact(api, run):
     api.reply({"success": False, "error_code": "VALIDATION_ERROR", "error": "No contact saved", "field": "contacts",
                "saved": 0, "failed": 1, "rejected": REJECTED}, status=422)
     assert json.loads(run("--json", "contacts", "add", "0600").stdout)["rejected"] == REJECTED
+
+
+def test_call_campaigns_detail_without_licence(api, run):
+    body = {"success": True, "call_campaign": CALL_CAMPAIGN, "has_more": False, "cursor": None,
+            "members": [{"phone_number": "+331", "firstname": "Jane", "called": None, "called_back": None,
+                         "sms_sent": None, "sms_received": None}],
+            "premium_required": {"error_code": "LICENSE_REQUIRED", "feature": "campaign_stats",
+                                 "upgrade_hint": "Go to insim.app > Menu > Get Premium"}}
+    api.reply(body)
+    res = run("call-campaigns", "detail", "cc1")
+    assert res.exit_code == 0
+    row = next(line for line in res.output.splitlines() if "+331" in line)
+    assert row.split()[-4:] == ["premium"] * 4
+    assert "need a premium plan" in res.output and "Get Premium" in res.output
+    api.reply(body)
+    assert json.loads(run("--json", "call-campaigns", "detail", "cc1").stdout) == body

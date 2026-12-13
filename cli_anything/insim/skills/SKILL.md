@@ -128,7 +128,7 @@ insim --json account info
 |---------|-------------|
 | `insim call-campaigns list` | List call campaigns (--limit, --cursor) |
 | `insim call-campaigns create --name X --list LIST_ID` | Create one on a contact list (--desc, --min-duration SECONDS: a call counts only if longer) |
-| `insim call-campaigns detail ID` | Members with `called`, `called_back`, `sms_sent`, `sms_received` (--limit, --cursor) |
+| `insim call-campaigns detail ID` | Members with `called`, `called_back`, `sms_sent`, `sms_received` (--limit, --cursor). Without the premium plan these flags are `null` and `premium_required` explains how to upgrade |
 | `insim call-campaigns update ID` | Change --name, --desc, --list, --min-duration (only the options given change) |
 | `insim call-campaigns delete ID --confirm` | Delete a call campaign |
 | `insim call-campaigns stats ID` | Counts and rates over all members (`untouched` = no call, no SMS) |

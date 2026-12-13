@@ -109,7 +109,7 @@ insim campaigns stats "CAMPAIGN_ID" --filter clicked_no_reply
 
 ```bash
 insim call-campaigns create --name "Call back December leads" --list "LIST_ID" --min-duration 30
-insim call-campaigns detail "CALL_CAMPAIGN_ID"   # per member: called, called back, SMS sent/received
+insim call-campaigns detail "CALL_CAMPAIGN_ID"   # per member: called, called back, SMS sent/received (premium plan)
 insim call-campaigns stats "CALL_CAMPAIGN_ID"
 ```
 

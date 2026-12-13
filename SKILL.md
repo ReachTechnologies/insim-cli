@@ -85,7 +85,7 @@ export INSIM_ACCESS_KEY="your_access_key"
 |---------|-------------|
 | `insim call-campaigns list` | List call campaigns (--limit, --cursor) |
 | `insim call-campaigns create --name X --list LIST_ID` | Create one on a contact list (--desc, --min-duration SECONDS) |
-| `insim call-campaigns detail ID` | Members with called / called back / SMS sent / SMS received (--limit, --cursor) |
+| `insim call-campaigns detail ID` | Members with called / called back / SMS sent / SMS received (--limit, --cursor); flags are null ("premium") without a premium plan |
 | `insim call-campaigns update ID --name X` | Change name, --desc, --list, --min-duration (only the options given change) |
 | `insim call-campaigns delete ID --confirm` | Delete a call campaign |
 | `insim call-campaigns stats ID` | Counts and rates over all members |

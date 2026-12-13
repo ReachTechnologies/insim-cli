@@ -40,7 +40,8 @@ def _print_campaign(c: dict) -> None:
 
 
 def _yes(flag) -> str:
-    return "yes" if flag else "-"
+    # null = hidden by the API without the campaign_stats licence
+    return "premium" if flag is None else "yes" if flag else "-"
 
 
 @click.group("call-campaigns")
@@ -94,6 +95,11 @@ def call_campaigns_detail(id, limit, cursor):
                  _yes(m.get("called")), _yes(m.get("called_back")), _yes(m.get("sms_sent")),
                  _yes(m.get("sms_received"))] for m in result.get("members", [])]
         print_table(["Phone", "Name", "Called", "Called back", "SMS sent", "SMS received"], rows)
+        premium = result.get("premium_required")
+        if premium:
+            hint = premium.get("upgrade_hint") or premium.get("upgrade_url") or ""
+            click.echo(click.style(f"  Call/SMS flags need a premium plan (campaign stats). {hint}".rstrip(),
+                                   fg="yellow"))
         print_next_cursor(result)
     _call("/api/v2/call_campaigns/detail", _paged({"campaign_id": id}, limit, cursor), show)
 
