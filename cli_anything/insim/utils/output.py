@@ -143,8 +143,18 @@ def print_error(error_code: str, message: str, field: str = "", extra: dict | No
     click.echo(click.style(f"Error [{error_code}]", fg="red", bold=True) + f": {message}", err=True)
     if field:
         click.echo(click.style(f"  Field: {field}", fg="yellow"), err=True)
+    print_rejected((extra or {}).get("rejected", []))
     if (extra or {}).get("retry_after"):
         click.echo(f"  Retry after: {extra['retry_after']} s", err=True)
+
+
+REJECT_REASONS = {"#001": "invalid number", "#002": "empty number"}
+
+
+def print_rejected(rejected: list) -> None:
+    for r in rejected:
+        reasons = ", ".join(REJECT_REASONS.get(code, code) for code in r.get("errors", []))
+        click.echo(f"  Rejected {r.get('phone_number', '?')}: {reasons}", err=True)
 
 
 def print_license_error(message: str, extra: dict) -> None:

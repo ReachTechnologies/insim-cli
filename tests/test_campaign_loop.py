@@ -149,3 +149,43 @@ def test_contacts_add_keeps_omitted_and_clears_empty(api, run):
 def test_contacts_import_accepts_company(api, run, write_file):
     run("contacts", "import", write_file("c.csv", "phone,company\n+331,ACME\n"))
     assert api.last == {"contacts": [{"phone_number": "+331", "company": "ACME"}]}
+
+
+# ── addcontacts per-contact outcome ──────────────────────────────────
+
+REJECTED = [{"phone_number": "0600", "errors": ["#001"]}]
+
+
+def test_import_partial_failure_reports_and_exits_1(api, run, write_file):
+    api.reply({"success": True, "contacts_count": 2, "saved": 1, "failed": 1, "rejected": REJECTED})
+    res = run("contacts", "import", write_file("c.csv", "phone\n+331\n0600\n"))
+    assert res.exit_code == 1
+    assert "1 saved, 1 rejected." in res.output and "Rejected 0600: invalid number" in res.stderr
+
+
+def test_import_continues_after_a_batch_with_nothing_saved(api, run, write_file, monkeypatch):
+    from cli_anything.insim.core import contacts as contacts_mod
+    monkeypatch.setattr(contacts_mod, "IMPORT_BATCH_SIZE", 1)
+    api.reply({"success": False, "error_code": "VALIDATION_ERROR", "error": "No contact saved", "field": "contacts",
+               "saved": 0, "failed": 1, "rejected": REJECTED}, status=422)
+    api.reply({"success": True, "saved": 1, "failed": 0, "rejected": []})
+    res = run("--json", "contacts", "import", write_file("c.csv", "phone\n0600\n+331\n"))
+    assert res.exit_code == 1 and len(api.calls) == 2
+    body = json.loads(res.stdout)
+    assert (body["success"], body["saved"], body["failed"], body["rejected"]) == (False, 1, 1, REJECTED)
+
+
+def test_import_all_saved_exits_0(api, run, write_file):
+    api.reply({"success": True, "saved": 1, "failed": 0, "rejected": []})
+    res = run("contacts", "import", write_file("c.csv", "phone\n+331\n"))
+    assert res.exit_code == 0 and "1 saved, 0 rejected." in res.output
+
+
+def test_add_rejected_contact(api, run):
+    api.reply({"success": False, "error_code": "VALIDATION_ERROR", "error": "No contact saved", "field": "contacts",
+               "saved": 0, "failed": 1, "rejected": REJECTED}, status=422)
+    res = run("contacts", "add", "0600")
+    assert res.exit_code == 1 and "Rejected 0600: invalid number" in res.stderr
+    api.reply({"success": False, "error_code": "VALIDATION_ERROR", "error": "No contact saved", "field": "contacts",
+               "saved": 0, "failed": 1, "rejected": REJECTED}, status=422)
+    assert json.loads(run("--json", "contacts", "add", "0600").stdout)["rejected"] == REJECTED

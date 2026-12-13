@@ -81,14 +81,14 @@ def test_contacts_add_sends_only_given_fields(api, run):
 def test_contacts_import_batches(api, run, write_file, monkeypatch):
     monkeypatch.setattr(contacts_mod, "IMPORT_BATCH_SIZE", 2)
     path = write_file("c.csv", "Phone,FirstName,lastname,extra\n+331,A,X,z\n+332,B,,z\n+333,C,Z,z\n")
-    api.reply({"success": True, "contacts_count": 2}).reply({"success": True, "contacts_count": 1})
+    api.reply({"success": True, "saved": 2, "failed": 0, "rejected": []}).reply({"success": True, "saved": 1})
     res = run("--json", "contacts", "import", path)
     assert res.exit_code == 0, res.output
     assert [c["json"]["contacts"] for c in api.calls] == [
         [{"firstname": "A", "lastname": "X", "phone_number": "+331"}, {"firstname": "B", "phone_number": "+332"}],
         [{"firstname": "C", "lastname": "Z", "phone_number": "+333"}],
     ]
-    assert json.loads(res.stdout)["contacts_count"] == 3
+    assert json.loads(res.stdout)["saved"] == 3
 
 
 def test_contacts_import_rejects_rows_without_phone(api, run, write_file):

@@ -56,7 +56,7 @@ insim --json account info
 |---------|-------------|
 | `insim contacts list` | List contacts (--search, --limit, --cursor, --sort, --order) |
 | `insim contacts add PHONE` | Create or update a contact by phone (--firstname, --lastname, --email, --address, --company; omitted options are kept, "" clears; use +33… format) |
-| `insim contacts import FILE.csv` | Import a CSV (header: phone_number or phone, firstname, lastname, email, address, company) |
+| `insim contacts import FILE.csv` | Import a CSV (header: phone_number or phone, firstname, lastname, email, address, company). Prints saved/rejected; exits 1 if any row is rejected (invalid number) |
 | `insim contacts search NAME` | Smart search by name (handles typos, inversions) |
 | `insim contacts find-phone PHONE` | Find contact by phone number |
 | `insim contacts detail ID` | Full contact details |

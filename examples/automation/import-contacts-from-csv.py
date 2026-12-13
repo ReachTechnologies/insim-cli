@@ -26,11 +26,11 @@ import sys
 from pathlib import Path
 
 
-def run_insim(args: list[str]) -> dict:
+def run_insim(args: list[str], partial_ok: bool = False) -> dict:
     """Run an insim CLI command; return its JSON output, or exit on error."""
     result = subprocess.run(["insim", "--json"] + args, capture_output=True, text=True)
     body = json.loads(result.stdout) if result.stdout.strip() else {}
-    if result.returncode != 0:
+    if result.returncode != 0 and not (partial_ok and body.get("saved")):
         print(f"Error running insim {' '.join(args[:2])}: {body.get('error') or result.stderr.strip()}", file=sys.stderr)
         sys.exit(1)
     return body
@@ -47,8 +47,11 @@ def import_csv(csv_path: str, list_name: str | None = None) -> None:
         print(f"File not found: {csv_path}")
         sys.exit(1)
 
-    result = run_insim(["contacts", "import", str(path)])
-    print(f"Imported {result.get('contacts_count', 0)} contact(s) from {csv_path}")
+    # Some rows may be rejected (invalid number): keep going with the saved ones.
+    result = run_insim(["contacts", "import", str(path)], partial_ok=True)
+    print(f"{result.get('saved', 0)} contact(s) saved from {csv_path}, {result.get('failed', 0)} rejected")
+    for r in result.get("rejected", []):
+        print(f"  rejected {r['phone_number']}: {', '.join(r['errors'])}")
 
     with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))

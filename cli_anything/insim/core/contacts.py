@@ -10,6 +10,7 @@ from cli_anything.insim.utils.output import (
     print_contact,
     print_error,
     print_next_cursor,
+    print_rejected,
     print_table,
     require_confirmation,
 )
@@ -298,24 +299,36 @@ def contacts_import(file):
     """Import contacts from a CSV file (create or update by phone number).
 
     Header row required. Columns: phone_number (or phone), firstname,
-    lastname, email, address, company. Empty cells leave the stored value
-    unchanged. Use - to read from stdin.
+    lastname, email, address, company. Use international numbers (+33...).
+    Empty cells leave the stored value unchanged. Use - to read from stdin.
+    Exits 1 if any contact is rejected.
     """
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     rows = _read_contacts_csv(file)
-    results, imported = [], 0
+    saved, rejected, results = 0, [], []
     try:
         api = require_auth()
         for start in range(0, len(rows), IMPORT_BATCH_SIZE):
-            result = api.post("/api/v2/addcontacts", {"contacts": rows[start:start + IMPORT_BATCH_SIZE]})
-            imported += result.get("contacts_count", 0)
+            batch = rows[start:start + IMPORT_BATCH_SIZE]
+            try:
+                result = api.post("/api/v2/addcontacts", {"contacts": batch})
+            except InsimAPIError as e:
+                if "rejected" not in e.extra:
+                    raise
+                result = e.extra  # 422: nothing in this batch was saved; keep going with the next one
+            saved += result.get("saved", result.get("contacts_count", 0))
+            rejected += result.get("rejected", [])
             results.append(result.get("result"))
-        if json_mode:
-            output({"success": True, "contacts_count": imported, "results": results}, json_mode=True)
-        else:
-            click.echo(click.style(f"Imported {imported} contact(s).", fg="green"))
     except InsimAPIError as e:
         # Earlier batches are already saved; say how far we got.
-        print_error(e.error_code, f"{e} ({imported} contact(s) imported before the error)", e.field, e.extra)
+        print_error(e.error_code, f"{e} ({saved} contact(s) saved before the error)", e.field, e.extra)
+        raise SystemExit(1)
+    if json_mode:
+        output({"success": not rejected, "saved": saved, "failed": len(rejected), "rejected": rejected,
+                "results": results}, json_mode=True)
+    else:
+        click.echo(click.style(f"{saved} saved, {len(rejected)} rejected.", fg="red" if rejected else "green"))
+        print_rejected(rejected)
+    if rejected:
         raise SystemExit(1)

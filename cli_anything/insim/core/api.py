@@ -65,6 +65,8 @@ class InsimAPI:
                 extra = {
                     k: body[k] for k in ("subscription_type", "upgrade_url", "upgrade_hint", "feature") if k in body
                 }
+            # addcontacts: per-contact outcome when nothing could be saved.
+            extra.update({k: body[k] for k in ("saved", "failed", "rejected") if k in body})
             if resp.headers.get("Retry-After"):
                 extra["retry_after"] = resp.headers["Retry-After"]
             raise InsimAPIError(
