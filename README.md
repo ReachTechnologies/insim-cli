@@ -216,6 +216,27 @@ pip install -e ".[dev]"
 - An inSIM account with API access
 - The [inSIM Android app](https://play.google.com/store/apps/details?id=com.wstechnologies.ardarysolo) installed on your phone
 
+## Changelog
+
+### 1.1.0
+
+- **New commands:** `contacts add` and `contacts import` (CSV, reports saved and rejected numbers),
+  `sms send-batch`, `sms delivery-status` documented, `account webhooks-get`, `campaigns stats` (delivery, clicks,
+  replies per recipient, 8 filters), and the `call-campaigns` group (`list`, `create`, `detail`, `update`, `delete`,
+  `stats`).
+- **New options:** `--cursor` on every paginated list; `sms send --at/--priority/--id-sms-api`;
+  `campaigns create --url`; several recipients for `templates send`; date, status and qualification filters on
+  `sms list`, `calls list` and `qualifications list`.
+- **Confirmation:** `delete`, `cancel`, `campaigns start`, `sms send-batch` and `templates send` ask first, and need
+  `--confirm` (or `--yes`) without a terminal instead of waiting on stdin. Single sends stay immediate.
+- **Security:** TLS certificates are verified; an `http://` base URL is refused (except localhost); the access key
+  prompt is hidden and the credentials file is owner-only; `INSIM_BASE_URL` wins over the saved URL.
+- **Behaviour changes:** `account webhooks-set` and `lists update` only change the options given (`""` clears one);
+  errors are JSON with `--json`; tables show IDs and the real API fields; `--version` matches the package.
+- **API notes:** `contacts add` updates an existing number without clearing omitted fields (use `+33…` numbers);
+  `call-campaigns detail` shows call/SMS flags as `premium` without the campaign stats licence.
+- **Tests** run offline against a mocked API.
+
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and guidelines.

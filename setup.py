@@ -8,7 +8,7 @@ long_description = open(readme_path, "r", encoding="utf-8").read() if os.path.ex
 
 setup(
     name="insim-cli",
-    version="1.0.1",
+    version="1.1.0",
     author="Reach Technologies SAS",
     author_email="dev@reach-technologies.com",
     description="inSIM CLI — Control your SMS, contacts and campaigns from the command line. Built for AI agents and humans alike.",
