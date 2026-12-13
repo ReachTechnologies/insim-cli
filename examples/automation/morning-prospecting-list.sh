@@ -11,11 +11,12 @@ echo "=== Morning Prospecting Report ==="
 echo "Date: $(date '+%Y-%m-%d %H:%M')"
 echo ""
 
-echo "--- Missed calls (last 24h) ---"
-insim calls list --type missed --limit 20
+echo "--- Missed calls since yesterday ---"
+YESTERDAY=$(python3 -c "import datetime; print(datetime.date.today() - datetime.timedelta(days=1))")
+insim calls list --type missed --from "$YESTERDAY" --limit 20
 
 echo ""
-echo "--- Unread incoming SMS (last 10) ---"
+echo "--- Latest incoming SMS (last 10) ---"
 insim sms list --direction inbound --limit 10
 
 echo ""

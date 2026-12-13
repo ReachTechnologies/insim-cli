@@ -32,10 +32,10 @@ pip install insim-cli
 ### 2. Login
 
 ```bash
-insim login your@email.com --key YOUR_ACCESS_KEY
+insim login your@email.com
 ```
 
-Your access key is in your [inSIM account settings](https://www.insim.app), under API.
+The access key is prompted without being displayed. Your access key is in your [inSIM account settings](https://www.insim.app), under API.
 
 ### 3. Send your first SMS
 
@@ -49,17 +49,20 @@ That's it. You're ready.
 
 | Domain | Commands | What it does |
 |--------|----------|-------------|
-| **Contacts** | `list`, `search`, `find-phone`, `detail`, `delete`, `tags-add`, `tags-remove`, `switch-pro`, `custom-fields` | Full CRM from the terminal |
-| **SMS** | `list`, `detail`, `conversation`, `send` | Send, receive, and track SMS |
+| **Contacts** | `list`, `add`, `import`, `search`, `find-phone`, `detail`, `delete`, `tags-add`, `tags-remove`, `switch-pro`, `custom-fields` | Full CRM from the terminal |
+| **SMS** | `list`, `detail`, `conversation`, `send`, `send-batch`, `delivery-status` | Send, schedule, receive, and track SMS |
 | **Calls** | `list`, `qualify`, `clictocall` | Call log, qualification, click-to-call |
 | **Campaigns** | `list`, `create`, `detail`, `start`, `cancel` | Mass SMS campaigns |
 | **Lists** | `list`, `create`, `detail`, `update`, `delete`, `add-contacts`, `remove-contacts`, `add-all` | Contact list management |
 | **Templates** | `list`, `create`, `update`, `delete`, `send` | Reusable message templates |
 | **Qualifications** | `list`, `options`, `options-create`, `options-update`, `options-delete`, `stats` | Call qualification system |
 | **Stats** | `overview`, `clicks` | Analytics and link tracking |
-| **Account** | `info`, `webhooks-set` | Account info and webhook configuration |
+| **Account** | `info`, `webhooks-get`, `webhooks-set` | Account info and webhook configuration |
+| (top level) | `login`, `logout`, `whoami` | Session |
 
-> Add `--json` to any command for machine-readable output. AI agents should always use `--json`.
+> Put `--json` before the command (`insim --json contacts list`) for machine-readable output; errors are then JSON too.
+> AI agents should always use `--json`. Destructive commands need `--confirm` (or `--yes`) when not run from a terminal.
+> Paginated lists return a `cursor`: pass it back with `--cursor` to get the next page.
 
 ## Examples
 
@@ -67,6 +70,13 @@ That's it. You're ready.
 
 ```bash
 insim sms send "+33600000000" "Meeting confirmed for tomorrow at 2pm"
+```
+
+### Add or import contacts
+
+```bash
+insim contacts add "+33600000000" --firstname Marie --lastname Dupont
+insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address
 ```
 
 ### Find a contact and read the conversation
@@ -84,7 +94,7 @@ insim lists create "Spring Campaign"
 insim lists add-all "LIST_ID"
 
 # Create and launch the campaign
-insim campaigns create --name "Spring 2026" --message "20% off this week!" --list "LIST_ID"
+insim campaigns create --name "Spring 2026" --message "20% off this week! [link]" --url "https://example.com/promo" --list "LIST_ID"
 insim campaigns start "CAMPAIGN_ID" --confirm
 ```
 
@@ -131,7 +141,13 @@ export INSIM_ACCESS_KEY="your_access_key"
 insim login your@email.com --key YOUR_ACCESS_KEY
 ```
 
-Credentials are saved to `~/.insim/credentials.json`.
+Credentials are saved to `~/.insim/credentials.json` (readable by you only). Passing `--key` on the command line
+works too, but leaves the key in your shell history.
+
+### Server URL and certificates
+
+`INSIM_BASE_URL` overrides the server (default `https://www.insim.app`). TLS certificates are always verified; for a
+dev server with a self-signed certificate, point `REQUESTS_CA_BUNDLE` at its CA file.
 
 ### Environment variables (recommended for AI agents)
 

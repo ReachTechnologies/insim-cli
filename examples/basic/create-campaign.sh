@@ -8,7 +8,7 @@
 # Always verify the campaign details before launching.
 
 # Step 1: Create a contact list
-LIST_ID=$(insim --json lists create "Summer Sale Contacts" | python3 -c "import sys,json; print(json.load(sys.stdin).get('list',{}).get('_id',''))")
+LIST_ID=$(insim --json lists create "Summer Sale Contacts" | python3 -c "import sys,json; print(json.load(sys.stdin).get('list',{}).get('id',''))")
 echo "Created list: $LIST_ID"
 
 # Step 2: Add all contacts to the list
@@ -18,7 +18,7 @@ insim lists add-all "$LIST_ID"
 CAMPAIGN_ID=$(insim --json campaigns create \
   --name "Summer Sale 2026" \
   --message "Hi! Enjoy 20% off all products this week. Reply STOP to unsubscribe." \
-  --list "$LIST_ID" | python3 -c "import sys,json; print(json.load(sys.stdin).get('campaign',{}).get('_id',''))")
+  --list "$LIST_ID" | python3 -c "import sys,json; print(json.load(sys.stdin).get('campaign',{}).get('id',''))")
 echo "Created campaign: $CAMPAIGN_ID"
 
 # Step 4: Verify before launch

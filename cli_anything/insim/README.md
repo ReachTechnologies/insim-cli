@@ -4,7 +4,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/insim-cli.svg)](https://pypi.org/project/insim-cli/)
 [![Python](https://img.shields.io/pypi/pyversions/insim-cli.svg)](https://pypi.org/project/insim-cli/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 ---
 
@@ -29,7 +29,7 @@ pip install insim-cli
 ### 2. Login
 
 ```bash
-insim login your@email.com --key YOUR_ACCESS_KEY
+insim login your@email.com   # the access key is prompted, hidden
 ```
 
 Your access key is in your inSIM account settings, under API.
@@ -72,6 +72,10 @@ insim contacts search "cecile dubois"
 # Find by phone number
 insim contacts find-phone "0612345678"
 
+# Add or update a contact (by phone number), or import a CSV
+insim contacts add "+33612345678" --firstname Marie --lastname Dupont
+insim contacts import contacts.csv   # header: phone_number (or phone), firstname, lastname, email, address
+
 # Tag contacts for segmentation
 insim contacts tags-add CONTACT_ID vip premium
 ```
@@ -84,8 +88,8 @@ insim lists create "Spring Promo"
 insim lists add-all LIST_ID
 
 # Create and launch a campaign
-insim campaigns create --name "Spring Promo" --message "20% off this week!" --list LIST_ID
-insim campaigns start CAMPAIGN_ID
+insim campaigns create --name "Spring Promo" --message "20% off this week! [link]" --url "https://your-site.com/promo" --list LIST_ID
+insim campaigns start CAMPAIGN_ID   # asks for confirmation; add --confirm in scripts
 ```
 
 ### Track Calls
@@ -123,7 +127,8 @@ export INSIM_ACCESS_KEY="your_access_key"
 
 ### JSON output
 
-Add `--json` to any command for machine-readable output:
+Put `--json` before the command for machine-readable output. Errors are JSON too
+(`{"success": false, "error": "...", "error_code": "..."}`, exit code 1):
 
 ```bash
 insim --json contacts search "john doe"
@@ -142,7 +147,7 @@ insim --json contacts search "john"
 
 # Step 2: Send the SMS
 insim sms send "+33612345678" "Meeting is confirmed"
-# → SMS sent successfully!
+# → 1 message(s) submitted for sending.
 ```
 
 ### SKILL.md
@@ -162,7 +167,7 @@ inSIM CLI — Interactive Mode
 Type commands without 'insim' prefix. Type 'help' or 'exit'.
 
 insim> contacts search "mourad"
-insim> sms send "+33664456336" "Hello!"
+insim> sms send "+33600000000" "Hello!"
 insim> stats overview
 insim> exit
 ```
@@ -174,17 +179,18 @@ insim> exit
 | Group | Commands |
 |-------|----------|
 | **Auth** | `login`, `logout`, `whoami` |
-| **Contacts** | `list`, `search`, `find-phone`, `detail`, `switch-pro`, `delete`, `tags-add`, `tags-remove`, `custom-fields` |
-| **SMS** | `list`, `detail`, `conversation`, `send` |
+| **Contacts** | `list`, `add`, `import`, `search`, `find-phone`, `detail`, `switch-pro`, `delete`, `tags-add`, `tags-remove`, `custom-fields` |
+| **SMS** | `list`, `detail`, `conversation`, `send`, `send-batch`, `delivery-status` |
 | **Calls** | `list`, `qualify`, `clictocall` |
 | **Qualifications** | `list`, `options`, `options-create`, `options-update`, `options-delete`, `stats` |
-| **Account** | `info`, `webhooks-set` |
+| **Account** | `info`, `webhooks-get`, `webhooks-set` (only the options given change) |
 | **Lists** | `list`, `create`, `detail`, `update`, `delete`, `add-contacts`, `remove-contacts`, `add-all` |
 | **Campaigns** | `list`, `create`, `detail`, `cancel`, `start` |
 | **Templates** | `list`, `create`, `update`, `delete`, `send` |
 | **Stats** | `overview`, `clicks` |
 
-Run `insim COMMAND --help` for details on any command.
+Run `insim COMMAND --help` for details on any command. Destructive commands (`delete`, `cancel`, `start`) take
+`--confirm` (or `--yes`) and refuse to run without it when there is no terminal. Paginated lists accept `--cursor`.
 
 ---
 
@@ -195,20 +201,23 @@ Run `insim COMMAND --help` for details on any command.
 | Environment variables | Highest | `INSIM_LOGIN`, `INSIM_ACCESS_KEY` |
 | Credentials file | Lower | `~/.insim/credentials.json` (created by `insim login`) |
 
-Custom server URL:
+Custom server URL (wins over the URL saved at login):
 ```bash
 export INSIM_BASE_URL="https://custom-server.com"
 ```
+
+TLS certificates are always verified. For a dev server with a self-signed certificate, set `REQUESTS_CA_BUNDLE`
+to its CA file.
 
 ---
 
 ## Development
 
 ```bash
-git clone https://github.com/ArdaryinSIM/insim-cli.git
+git clone https://github.com/ReachTechnologies/insim-cli.git
 cd insim-cli
 pip install -e ".[dev]"
-pytest tests/ -v
+pytest tests/ -v   # offline: the API is mocked
 ```
 
 ---
@@ -223,4 +232,4 @@ pytest tests/ -v
 
 ## License
 
-MIT
+Apache 2.0

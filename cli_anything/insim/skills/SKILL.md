@@ -18,8 +18,8 @@ pip install insim-cli
 ## Authentication
 
 ```bash
-# Login (saves credentials to ~/.insim/credentials.json)
-insim login user@email.com --key YOUR_ACCESS_KEY
+# Login: the access key is prompted, hidden (saved to ~/.insim/credentials.json, owner-only)
+insim login user@email.com
 
 # Or use environment variables (preferred for AI agents)
 export INSIM_LOGIN="user@email.com"
@@ -31,7 +31,8 @@ insim whoami
 
 ## JSON Output (for AI agents)
 
-Add `--json` to ANY command for machine-readable JSON output:
+Put `--json` before the command (not after it) for machine-readable JSON output. Errors are JSON too:
+`{"success": false, "error": "...", "error_code": "..."}` on stdout, exit code 1.
 
 ```bash
 insim --json contacts search "john"
@@ -46,20 +47,22 @@ insim --json account info
 ### Auth
 | Command | Description |
 |---------|-------------|
-| `insim login EMAIL --key KEY` | Login and save credentials |
+| `insim login EMAIL` | Login and save credentials (key prompted, hidden; `--key KEY` also accepted) |
 | `insim logout` | Remove saved credentials |
 | `insim whoami` | Show account info |
 
 ### Contacts
 | Command | Description |
 |---------|-------------|
-| `insim contacts list` | List contacts (--search, --limit, --cursor) |
+| `insim contacts list` | List contacts (--search, --limit, --cursor, --sort, --order) |
+| `insim contacts add PHONE` | Create or update a contact by phone (--firstname, --lastname, --email, --address) |
+| `insim contacts import FILE.csv` | Import a CSV (header: phone_number or phone, firstname, lastname, email, address) |
 | `insim contacts search NAME` | Smart search by name (handles typos, inversions) |
 | `insim contacts find-phone PHONE` | Find contact by phone number |
 | `insim contacts detail ID` | Full contact details |
 | `insim contacts switch-pro ID --pro` | Share contact with team |
 | `insim contacts switch-pro ID --perso` | Make contact private |
-| `insim contacts delete ID` | Delete a contact (soft delete) |
+| `insim contacts delete ID --confirm` | Delete a contact (soft delete) |
 | `insim contacts tags-add ID tag1 tag2` | Add tags to a contact |
 | `insim contacts tags-remove ID tag1` | Remove tags from a contact |
 | `insim contacts custom-fields` | List custom fields |
@@ -67,42 +70,45 @@ insim --json account info
 ### SMS
 | Command | Description |
 |---------|-------------|
-| `insim sms list` | List SMS (--direction, --phone, --from, --to, --limit) |
+| `insim sms list` | List SMS (--direction, --phone, --from, --to, --status, --limit, --cursor) |
 | `insim sms detail ID` | Full SMS details with click tracking |
-| `insim sms conversation PHONE` | Conversation thread with a number |
-| `insim sms send PHONE "message"` | Send an SMS |
+| `insim sms conversation PHONE` | Conversation thread with a number (--limit, --cursor) |
+| `insim sms send PHONE "message"` | Send an SMS (--url, --at "YYYY-MM-DD HH:MM", --priority, --id-sms-api) |
+| `insim sms send-batch FILE.json` | Send several SMS in one call (JSON array: phone_number, message, url, priority, date_to_send, id_sms_api) |
+| `insim sms delivery-status ID [ID...]` | Delivery status of sent SMS |
 
 ### Calls
 | Command | Description |
 |---------|-------------|
-| `insim calls list` | Call log (--type, --phone, --limit) |
+| `insim calls list` | Call log (--type all/incoming/outgoing/missed/blocked/voicemail, --phone, --qualified/--unqualified, --from, --to, --limit, --cursor) |
 | `insim calls qualify ID --option OPT_ID` | Qualify a call |
 | `insim calls clictocall PHONE` | Initiate a call via connected device |
 
 ### Qualifications
 | Command | Description |
 |---------|-------------|
-| `insim qualifications list` | List qualified calls |
+| `insim qualifications list` | List qualified calls (--phone, --option, --from, --to, --limit, --cursor) |
 | `insim qualifications options` | List qualification categories |
 | `insim qualifications options-create LABEL` | Create a category |
 | `insim qualifications options-update ID LABEL` | Rename a category |
-| `insim qualifications options-delete ID` | Delete a category |
+| `insim qualifications options-delete ID --confirm` | Delete a category |
 | `insim qualifications stats` | Qualification statistics |
 
 ### Account
 | Command | Description |
 |---------|-------------|
 | `insim account info` | Account details, credits, options |
-| `insim account webhooks-set --sms URL` | Configure webhook URLs |
+| `insim account webhooks-get` | Show webhook URLs |
+| `insim account webhooks-set --sms URL` | Set webhook URLs (--sms, --dlr, --clicks, --calls, --qualif); only the options given change, `""` disables one |
 
 ### Lists
 | Command | Description |
 |---------|-------------|
 | `insim lists list` | List all contact lists |
 | `insim lists create NAME` | Create a new list |
-| `insim lists detail ID` | List details with contacts |
-| `insim lists update ID --name NEW` | Rename a list |
-| `insim lists delete ID` | Delete a list |
+| `insim lists detail ID` | List details with contacts (--limit, --cursor) |
+| `insim lists update ID --name NEW --desc TEXT` | Rename or describe a list (only the options given change) |
+| `insim lists delete ID --confirm` | Delete a list |
 | `insim lists add-contacts ID C1 C2` | Add contacts to list |
 | `insim lists remove-contacts ID C1` | Remove contacts from list |
 | `insim lists add-all ID` | Add ALL contacts to list |
@@ -110,11 +116,11 @@ insim --json account info
 ### Campaigns
 | Command | Description |
 |---------|-------------|
-| `insim campaigns list` | List campaigns |
-| `insim campaigns create --name X --message Y` | Create a campaign |
+| `insim campaigns list` | List campaigns (--limit, --cursor) |
+| `insim campaigns create --name X --message Y` | Create a campaign (--list, --contacts, --phones, --url, --priority) |
 | `insim campaigns detail ID` | Campaign details |
-| `insim campaigns cancel ID` | Cancel a campaign |
-| `insim campaigns start ID` | Launch a campaign (sends SMS!) |
+| `insim campaigns cancel ID --confirm` | Cancel a campaign |
+| `insim campaigns start ID --confirm` | Launch a campaign (sends SMS!) |
 
 ### Templates
 | Command | Description |
@@ -122,14 +128,14 @@ insim --json account info
 | `insim templates list` | List message templates |
 | `insim templates create --name X --message Y` | Create a template |
 | `insim templates update ID --message Y` | Update a template |
-| `insim templates delete ID` | Delete a template |
-| `insim templates send ID --to PHONE` | Send SMS via template |
+| `insim templates delete ID --confirm` | Delete a template |
+| `insim templates send ID --to PHONE` | Send SMS via template (repeat --to; --vars JSON; --recipients FILE.json for per-recipient variables) |
 
 ### Stats
 | Command | Description |
 |---------|-------------|
 | `insim stats overview` | SMS, calls, clicks, contacts summary |
-| `insim stats clicks` | Link click details |
+| `insim stats clicks` | Link click details (--limit, --cursor) |
 
 ---
 
@@ -145,13 +151,12 @@ insim account info
 
 **Expected output:**
 ```
-Account Info
+Account Information
   Login: user@email.com
-  Plan: dedie
-  SMS Credits: 3
-  Country: TN
-  Active: True
-  Devices Connected: 0
+  Plan: premium
+  SMS credits: 1200
+  Expiry date: 2026-12-31
+  Devices connected: 1
 ```
 
 **If credits are 0:** Tell the user they need to recharge before sending SMS.
@@ -192,7 +197,7 @@ insim --json contacts search "cecile dubois"
 **Context:** You have a phone number and need the contact info.
 
 ```bash
-insim --json contacts find-phone "+33664456336"
+insim --json contacts find-phone "+33600000002"
 ```
 
 Works with both international (+33...) and local (06...) formats.
@@ -218,27 +223,26 @@ insim --json contacts list --limit 10 --cursor "CURSOR_FROM_PREVIOUS"
 
 ### Workflow 5: Send an SMS to a known contact
 
-**Context:** The user says "send a message to douda saying I love you".
+**Context:** The user says "send a message to Marie saying the meeting is confirmed".
 
 **Step 1 — Find the contact:**
 ```bash
-insim --json contacts search "douda"
+insim --json contacts search "marie"
 ```
 Take the phone_number from the top result.
 
 **Step 2 — Send the SMS:**
 ```bash
-insim sms send "+21696591256" "I love you"
+insim sms send "+33600000001" "The meeting is confirmed"
 ```
 
 **Expected output:**
 ```
-SMS sent successfully!
-  Recipients: 1
+1 message(s) submitted for sending.
 ```
 
 **Important:**
-- Always confirm with the user before sending: "I'll send 'I love you' to Douda (+21696591256). OK?"
+- Always confirm with the user before sending: "I'll send 'The meeting is confirmed' to Marie (+33600000001). OK?"
 - Check credits first with `insim account info` if unsure
 
 ---
@@ -278,14 +282,14 @@ insim --json contacts search "mourad"
 
 **Step 2 — Read the conversation:**
 ```bash
-insim sms conversation "+33664456336" --limit 20
+insim sms conversation "+33600000002" --limit 20
 ```
 
 **Expected output:**
 ```
-  >> +33664456336: Wine?
-  << +33664456336: En route. T ou ?
-  >> +33664456336: Beffroi
+  >> +33600000002: Wine?
+  << +33600000002: En route. T ou ?
+  >> +33600000002: Beffroi
 ```
 
 `>>` = sent, `<<` = received.
@@ -362,12 +366,7 @@ insim --json lists create "All Contacts April 2026"
 insim lists add-all "LIST_ID"
 ```
 
-**Expected output:**
-```
-  Added: 606
-  Skipped: 0
-  Total: 606
-```
+**Expected output:** `All contacts added to list.` (counts are in the `--json` output)
 
 ---
 
@@ -433,10 +432,17 @@ Look at `sms_credits` in the response. If 0, tell the user to recharge.
 **Context:** The user wants to receive notifications when SMS are received or calls happen.
 
 ```bash
+# See what is configured
+insim --json account webhooks-get
+
+# Set some URLs: webhooks not named here are left unchanged
 insim account webhooks-set \
   --sms "https://myserver.com/webhook/sms" \
   --calls "https://myserver.com/webhook/calls" \
   --dlr "https://myserver.com/webhook/delivery"
+
+# Disable one
+insim account webhooks-set --clicks ""
 ```
 
 ---
@@ -529,10 +535,10 @@ insim contacts tags-remove "CONTACT_ID" vip
 insim --json contacts search "mourad"
 
 # 2. Read conversation (use phone from search result)
-insim sms conversation "+33664456336" --limit 10
+insim sms conversation "+33600000002" --limit 10
 
 # 3. Send reply
-insim sms send "+33664456336" "Thanks for your message! I'll get back to you shortly."
+insim sms send "+33600000002" "Thanks for your message! I'll get back to you shortly."
 ```
 
 ---
@@ -598,7 +604,13 @@ insim qualifications stats
 | Error Code | Meaning | What to do |
 |-----------|---------|------------|
 | `INVALID_CREDENTIALS` | Wrong login or access key | Run `insim login` again |
-| `RATE_LIMIT_EXCEEDED` | Too many requests | Wait 1 minute and retry |
+| `RATE_LIMIT_EXCEEDED` | Too many requests | Wait `retry_after` seconds (in the JSON error) and retry |
+| `LICENSE_REQUIRED` | Feature needs a subscription | Tell the user; `upgrade_url` / `upgrade_hint` say how to upgrade |
+| `INVALID_ID` | Malformed ID | Check the ID |
+| `FORBIDDEN` | Not allowed for this account | Tell the user |
+| `INTERNAL_ERROR` | Server error | Retry later |
+| `CONFIRMATION_REQUIRED` | Destructive command run without a terminal | Ask the user, then add `--confirm` |
+| `NETWORK_ERROR` / `TIMEOUT` / `TLS_ERROR` | Server unreachable, slow, or bad certificate | Check the connection and `INSIM_BASE_URL` |
 | `NOT_FOUND` | Contact/SMS/campaign not found | Check the ID |
 | `MISSING_FIELD` | Required parameter missing | Check `--help` for the command |
 | `VALIDATION_ERROR` | Invalid format (phone, email) | Fix the input format |
@@ -612,6 +624,6 @@ insim qualifications stats
 3. **Check credits** with `account info` before sending SMS.
 4. **Ask user confirmation** before sending SMS or launching campaigns.
 5. **Take the highest score** from search results. If score < 30, ask the user to confirm.
-6. **Use `--confirm` flag** to skip interactive prompts in automated workflows.
-7. **Parse the `cursor` field** from list responses for pagination.
+6. **Use `--confirm` (or `--yes`)** on delete/cancel/start in automated workflows; without a terminal they fail fast otherwise.
+7. **Paginate with `--cursor`:** when a list response has `has_more: true`, pass its `cursor` back.
 8. **Campaign status:** 2=no recipients, 0=ready, 1=launched, 3=completed. Only status 0 can be started.

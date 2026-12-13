@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Automatically send a follow-up SMS to contacts who missed your call.
+# Automatically text back the people whose calls you missed.
 #
 # Workflow:
-#   1. Fetch missed outgoing calls (you called, they didn't pick up)
-#   2. Send a follow-up SMS to each missed contact
+#   1. Fetch today's missed calls (incoming calls you did not answer)
+#   2. Send one follow-up SMS per number
+#
+# WARNING: this sends real SMS without asking. Run it by hand first.
 #
 # Usage: ./follow-up-after-no-answer.sh
 # Prerequisites: INSIM_LOGIN and INSIM_ACCESS_KEY env vars set
 
 set -euo pipefail
 
-MESSAGE="Hi, I tried to reach you earlier but couldn't get through. When would be a good time to call back?"
+MESSAGE="Hi, sorry I missed your call. When would be a good time to call you back?"
 
-echo "Fetching recent missed outgoing calls..."
-PHONES=$(insim --json calls list --type missed --limit 10 \
+echo "Fetching today's missed calls..."
+PHONES=$(insim --json calls list --type missed --from "$(date '+%Y-%m-%d')" --limit 10 \
   | python3 -c "
 import sys, json
 data = json.load(sys.stdin)

@@ -53,7 +53,7 @@ Import all contacts using the ready-made script:
 python examples/automation/import-contacts-from-csv.py visitors.csv --list "Open House Rue Garibaldi"
 ```
 
-This script reads the CSV, creates each contact via the inSIM API, adds tags, and puts them all in a new list. See [`examples/automation/import-contacts-from-csv.py`](../../examples/automation/import-contacts-from-csv.py) for the full source.
+This script imports the CSV with `insim contacts import` (contacts are created, or updated when the number already exists), adds the tags, and puts them all in a new list. Without tags or list, `insim contacts import visitors.csv` alone is enough. See [`examples/automation/import-contacts-from-csv.py`](../../examples/automation/import-contacts-from-csv.py) for the full source.
 
 ### Step 2: Create a contact list
 

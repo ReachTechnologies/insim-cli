@@ -34,7 +34,7 @@ python examples/automation/import-contacts-from-csv.py bookings-april.csv --list
 ```bash
 insim templates create \
   --name "Trip Reminder 7 Days" \
-  --content "Hi {firstname}, your trip to {destination} is in 7 days! Check your personalized travel summary here: [link]. Don't forget your passport! — Nadia, Voyages Marseille"
+  --message "Hi {firstname}, your trip to {custom.destination} is in 7 days! Check your personalized travel summary here: [link]. Don't forget your passport! — Nadia, Voyages Marseille"
 ```
 
 ### Send reminders to departing clients

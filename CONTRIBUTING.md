@@ -25,6 +25,9 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
+Tests run against a mocked API (`tests/conftest.py`): network sockets are blocked and no credentials are needed.
+Never put real logins, access keys or customer phone numbers in tests or docs.
+
 ### Run the CLI locally
 
 ```bash
