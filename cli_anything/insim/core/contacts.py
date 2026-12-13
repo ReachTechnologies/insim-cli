@@ -250,7 +250,11 @@ def contacts_custom_fields():
 @click.option("--email", default="", help="Email address.")
 @click.option("--address", default="", help="Postal address.")
 def contacts_add(phone, firstname, lastname, email, address):
-    """Create a contact, or update the one with this phone number."""
+    """Create a contact, or update the one with this phone number.
+
+    On update the server rewrites the contact: give every field you want to
+    keep (omitted fields such as firstname or email are cleared).
+    """
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
     values = {"phone_number": phone, "firstname": firstname, "lastname": lastname, "email": email, "address": address}
@@ -262,8 +266,6 @@ def contacts_add(phone, firstname, lastname, email, address):
             output(result, json_mode=True)
         else:
             click.echo(click.style(f"Contact {phone} saved.", fg="green"))
-            if result.get("result"):
-                output(result["result"])
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)

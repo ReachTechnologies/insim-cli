@@ -58,7 +58,7 @@ def templates_create(name, message):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Template '{name}' created.", fg="green"))
+            click.echo(click.style(f"Template '{name}' created (ID {result.get('template', {}).get('id', '?')}).", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)

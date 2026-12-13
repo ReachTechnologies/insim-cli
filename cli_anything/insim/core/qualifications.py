@@ -83,7 +83,7 @@ def qualifications_options_create(label):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Option '{label}' created.", fg="green"))
+            click.echo(click.style(f"Option '{label}' created (ID {result.get('option', {}).get('id', '?')}).", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)

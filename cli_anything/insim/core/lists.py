@@ -163,7 +163,9 @@ def lists_add_contacts(id, contacts):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Added {len(contacts)} contact(s) to list.", fg="green"))
+            click.echo(click.style(
+                f"Added {result.get('added', len(contacts))} contact(s) to list, {result.get('skipped', 0)} skipped.",
+                fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -185,7 +187,7 @@ def lists_remove_contacts(id, contacts):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style(f"Removed {len(contacts)} contact(s) from list.", fg="green"))
+            click.echo(click.style(f"Removed {result.get('removed', len(contacts))} contact(s) from list.", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
@@ -205,7 +207,9 @@ def lists_add_all(id):
         if json_mode:
             output(result, json_mode=True)
         else:
-            click.echo(click.style("All contacts added to list.", fg="green"))
+            click.echo(click.style(
+                f"Added {result.get('added', 0)} contact(s), {result.get('skipped', 0)} already in the list "
+                f"(total {result.get('total', 0)}).", fg="green"))
     except InsimAPIError as e:
         print_error(e.error_code, str(e), e.field, e.extra)
         raise SystemExit(1)
