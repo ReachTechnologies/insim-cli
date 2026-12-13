@@ -1,9 +1,12 @@
 """HTTP client for inSIM API v2."""
+from urllib.parse import urlparse
+
 import requests
 
 from cli_anything.insim import __version__
 
 TIMEOUT_SECONDS = 60
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
 class InsimAPIError(Exception):
@@ -20,6 +23,11 @@ class InsimAPI:
     """Client for inSIM API v2."""
 
     def __init__(self, base_url: str, login: str, access_key: str):
+        url = urlparse(base_url)
+        if not (url.scheme == "https" or (url.scheme == "http" and url.hostname in LOCAL_HOSTS)):
+            # The access key travels in every request body: never send it in clear over the network.
+            raise InsimAPIError(f"Base URL must use https:// (http:// only for localhost): {base_url}",
+                                error_code="INVALID_BASE_URL")
         self.base_url = base_url.rstrip("/")
         self.login = login
         self.access_key = access_key

@@ -62,7 +62,10 @@ That's it. You're ready.
 | (top level) | `login`, `logout`, `whoami` | Session |
 
 > Put `--json` before the command (`insim --json contacts list`) for machine-readable output; errors are then JSON too.
-> AI agents should always use `--json`. Destructive commands need `--confirm` (or `--yes`) when not run from a terminal.
+> AI agents should always use `--json`.
+> Confirmation policy: destructive commands (`delete`, `cancel`, `campaigns start`) and bulk sends (`sms send-batch`,
+> `templates send`) ask for confirmation, and need `--confirm` (or `--yes`) when not run from a terminal.
+> Single sends (`sms send`, `calls clictocall`) run immediately.
 > Paginated lists return a `cursor`: pass it back with `--cursor` to get the next page.
 
 ## Examples
@@ -150,11 +153,12 @@ export INSIM_ACCESS_KEY="your_access_key"
 ### Interactive login
 
 ```bash
-insim login your@email.com --key YOUR_ACCESS_KEY
+insim login your@email.com
 ```
 
-Credentials are saved to `~/.insim/credentials.json` (readable by you only). Passing `--key` on the command line
-works too, but leaves the key in your shell history.
+The access key is prompted without being displayed. Credentials are saved to `~/.insim/credentials.json`
+(readable by you only). `--key KEY` also works but is discouraged: it leaves the key in your shell history.
+For scripts and agents, use the environment variables below.
 
 ### Server URL and certificates
 

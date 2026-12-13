@@ -4,7 +4,8 @@
 Built for AI agents and humans alike. Wraps the inSIM API v2.
 
 Usage:
-    insim login EMAIL --key ACCESS_KEY
+    insim login EMAIL            (access key prompted, hidden; or set INSIM_LOGIN
+                                  and INSIM_ACCESS_KEY)
     insim contacts search "cecile dubois"
     insim sms send "+33612345678" "Hello from CLI"
     insim campaigns create --name "Promo" --message "Hello!" --list LIST_ID
@@ -56,7 +57,7 @@ def cli(ctx, json_mode):
 
 @cli.command()
 @click.argument("email")
-@click.option("--key", prompt="Access Key", hide_input=True, help="Your inSIM API access key (prompted, hidden, if omitted).")
+@click.option("--key", prompt="Access Key", hide_input=True, help="Access key. Discouraged: it stays in your shell history; omit it to be prompted.")
 @click.pass_context
 def login(ctx, email, key):
     """Login to your inSIM account."""

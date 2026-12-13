@@ -47,7 +47,7 @@ insim --json account info
 ### Auth
 | Command | Description |
 |---------|-------------|
-| `insim login EMAIL` | Login and save credentials (key prompted, hidden; `--key KEY` also accepted) |
+| `insim login EMAIL` | Login and save credentials (key prompted, hidden; `--key KEY` works but is discouraged: shell history) |
 | `insim logout` | Remove saved credentials |
 | `insim whoami` | Show account info |
 
@@ -74,7 +74,7 @@ insim --json account info
 | `insim sms detail ID` | Full SMS details with click tracking |
 | `insim sms conversation PHONE` | Conversation thread with a number (--limit, --cursor) |
 | `insim sms send PHONE "message"` | Send an SMS (--url, --at "YYYY-MM-DD HH:MM", --priority, --id-sms-api) |
-| `insim sms send-batch FILE.json` | Send several SMS in one call (JSON array: phone_number, message, url, priority, date_to_send, id_sms_api) |
+| `insim sms send-batch FILE.json --confirm` | Send several SMS in one call (JSON array: phone_number, message, url, priority, date_to_send, id_sms_api) |
 | `insim sms delivery-status ID [ID...]` | Delivery status of sent SMS |
 
 ### Calls
@@ -140,7 +140,7 @@ insim --json account info
 | `insim templates create --name X --message Y` | Create a template |
 | `insim templates update ID --message Y` | Update a template |
 | `insim templates delete ID --confirm` | Delete a template |
-| `insim templates send ID --to PHONE` | Send SMS via template (repeat --to; --vars JSON; --recipients FILE.json for per-recipient variables) |
+| `insim templates send ID --to PHONE --confirm` | Send SMS via template (repeat --to; --vars JSON; --recipients FILE.json for per-recipient variables) |
 
 ### Stats
 | Command | Description |
@@ -469,7 +469,7 @@ insim --json templates create --name "Appointment Reminder" --message "Hi {first
 
 **Step 2 — Send via template:**
 ```bash
-insim templates send "TEMPLATE_ID" --to "+33612345678" --vars '{"firstname": "Marie", "custom.date": "April 15"}'
+insim templates send "TEMPLATE_ID" --to "+33612345678" --vars '{"firstname": "Marie", "custom.date": "April 15"}' --confirm
 ```
 
 Variables `{firstname}` and `{lastname}` are auto-resolved from the contact if the phone number matches.
@@ -667,6 +667,6 @@ Members with all four flags false (`untouched` in stats) have not been reached y
 3. **Check credits** with `account info` before sending SMS.
 4. **Ask user confirmation** before sending SMS or launching campaigns.
 5. **Take the highest score** from search results. If score < 30, ask the user to confirm.
-6. **Use `--confirm` (or `--yes`)** on delete/cancel/start in automated workflows; without a terminal they fail fast otherwise.
+6. **Confirmation policy:** delete, cancel, `campaigns start`, `sms send-batch` and `templates send` need `--confirm` (or `--yes`) in automated workflows; without a terminal they fail fast otherwise. Single sends (`sms send`, `calls clictocall`) run immediately: ask the user first.
 7. **Paginate with `--cursor`:** when a list response has `has_more: true`, pass its `cursor` back.
 8. **Campaign status:** 2=no recipients, 0=ready, 1=launched, 3=completed. Only status 0 can be started.

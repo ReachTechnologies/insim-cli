@@ -14,6 +14,7 @@ DESTRUCTIVE = [
     (("campaigns", "start", "k1"), "/api/v2/campaigns/start"),
     (("templates", "delete", "t1"), "/api/v2/templates/delete"),
     (("qualifications", "options-delete", "o1"), "/api/v2/qualifications/options/delete"),
+    (("templates", "send", "t1", "--to", "+331"), "/api/v2/templates/send"),
 ]
 
 
@@ -133,7 +134,7 @@ def test_sms_send_rejects_bad_date(api, run):
 
 def test_sms_send_batch(api, run, write_file):
     msgs = [{"phone_number": "+331", "message": "A"}, {"phone_number": "+332", "message": "B", "id_sms_api": "r"}]
-    assert run("sms", "send-batch", write_file("m.json", msgs)).exit_code == 0
+    assert run("sms", "send-batch", write_file("m.json", msgs), "--confirm").exit_code == 0
     assert api.last == {"messages": msgs}
 
 
@@ -221,7 +222,7 @@ def test_campaigns_list_cursor_and_columns(api, run):
 
 def test_templates_send_several_recipients(api, run, write_file):
     path = write_file("r.json", [{"phone_number": "+333", "variables": {"firstname": "C"}}])
-    res = run("templates", "send", "t1", "--to", "+331", "--to", "+332", "--vars", '{"x": "1"}',
+    res = run("templates", "send", "t1", "--yes", "--to", "+331", "--to", "+332", "--vars", '{"x": "1"}',
               "--recipients", path)
     assert res.exit_code == 0, res.output
     assert api.last == {"template_id": "t1", "recipients": [
@@ -271,7 +272,7 @@ EVERY_COMMAND = [
     ("campaigns", "cancel", "k1", "-y"), ("campaigns", "start", "k1", "-y"),
     ("templates", "list"), ("templates", "create", "--name", "N", "--message", "M"),
     ("templates", "update", "t1", "--name", "N"), ("templates", "delete", "t1", "-y"),
-    ("templates", "send", "t1", "--to", "+331"),
+    ("templates", "send", "t1", "--to", "+331", "-y"),
     ("stats", "overview"), ("stats", "clicks"),
 ]
 
@@ -297,3 +298,26 @@ def test_license_error_human_output(api, run):
     res = run("sms", "send", "+331", "Hi")
     assert res.exit_code == 1
     assert "Premium Required" in res.stderr and "Open the app" in res.stderr and "sms_api" in res.stderr
+
+
+
+# ── Review fixes ─────────────────────────────────────────────────────
+
+def test_sms_send_batch_needs_confirmation(api, run, write_file):
+    res = run("--json", "sms", "send-batch", write_file("m.json", [{"phone_number": "+331", "message": "A"}]))
+    assert res.exit_code == 1 and json.loads(res.stdout)["error_code"] == "CONFIRMATION_REQUIRED"
+    assert api.calls == []
+
+
+def test_single_sends_stay_immediate(api, run):
+    assert run("sms", "send", "+331", "Hi").exit_code == 0
+    assert run("calls", "clictocall", "+331").exit_code == 0
+    assert len(api.calls) == 2
+
+
+def test_contacts_import_rejects_extra_columns(api, run, write_file):
+    res = run("contacts", "import", write_file("c.csv", "phone,firstname\n+331,A\n+332,B,oops\n"))
+    assert res.exit_code == 1
+    assert "CSV line 3 has extra columns" in res.stderr
+    assert res.exception is None or isinstance(res.exception, SystemExit)
+    assert api.calls == []

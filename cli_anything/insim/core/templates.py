@@ -117,7 +117,8 @@ def templates_delete(id, confirm):
 @click.option("--vars", "variables", default="", help="Variables as a JSON object, applied to every --to recipient.")
 @click.option("--recipients", "recipients_file", type=click.File("r"), default=None,
               help='JSON file (- for stdin): [{"phone_number": "...", "variables": {...}}, ...].')
-def templates_send(id, phones, variables, recipients_file):
+@confirm_option
+def templates_send(id, phones, variables, recipients_file, confirm):
     """Send a template to one or more recipients."""
     ctx = click.get_current_context()
     json_mode = ctx.obj.get("json", False) if ctx.obj else False
@@ -131,6 +132,7 @@ def templates_send(id, phones, variables, recipients_file):
     recipients = [{"phone_number": p, "variables": parsed_vars} for p in phones]
     if recipients_file is not None:
         recipients += load_json_list(recipients_file, "Recipients")
+    require_confirmation(confirm, f"Send this template to {len(recipients)} recipient(s)?")
     try:
         api = require_auth()
         result = api.post("/api/v2/templates/send", {

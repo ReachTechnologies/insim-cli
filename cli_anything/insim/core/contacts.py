@@ -276,7 +276,12 @@ def contacts_add(phone, **fields):
 def _read_contacts_csv(file) -> list[dict]:
     """Read contacts from a CSV with a header row; 'phone' is accepted for phone_number."""
     contacts_out, missing = [], []
-    for line_no, row in enumerate(csv.DictReader(file), start=2):
+    reader = csv.DictReader(file)
+    for row in reader:
+        line_no = reader.line_num
+        if None in row:  # DictReader puts the cells beyond the header under the key None
+            print_error("VALIDATION_ERROR", f"CSV line {line_no} has extra columns. Nothing was imported.")
+            raise SystemExit(1)
         row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
         if "phone" in row and not row.get("phone_number"):
             row["phone_number"] = row["phone"]

@@ -130,3 +130,32 @@ def test_repl_help_does_not_crash(monkeypatch, run):
     assert res.exit_code == 0, res.output
     assert "Commands:" in res.output
     assert "Bye!" in res.output
+
+
+@pytest.mark.parametrize("url", ["http://www.insim.app", "ftp://www.insim.app", "www.insim.app"])
+def test_base_url_must_be_https(url):
+    with pytest.raises(InsimAPIError) as err:
+        InsimAPI(url, "l", "k")
+    assert err.value.error_code == "INVALID_BASE_URL"
+
+
+@pytest.mark.parametrize("url", ["https://prep.insim.app", "http://localhost:3008", "http://127.0.0.1"])
+def test_base_url_allowed(url):
+    assert InsimAPI(url, "l", "k").base_url == url
+
+
+def test_http_base_url_is_refused_before_any_call(api, run, monkeypatch):
+    monkeypatch.setenv("INSIM_BASE_URL", "http://prep.insim.app")
+    res = run("--json", "contacts", "list")
+    assert res.exit_code == 1 and json.loads(res.stdout)["error_code"] == "INVALID_BASE_URL"
+    assert api.calls == []
+
+
+@pytest.mark.parametrize("content", [{"login": "me"}, {"accessKey": "k"}, {}, ["not", "a", "dict"]])
+def test_incomplete_credentials_file_is_not_authenticated(monkeypatch, run, content):
+    monkeypatch.delenv("INSIM_LOGIN")
+    auth_mod.CREDENTIALS_DIR.mkdir(parents=True, exist_ok=True)
+    auth_mod.CREDENTIALS_FILE.write_text(json.dumps(content))
+    res = run("--json", "whoami")
+    assert res.exit_code == 1
+    assert json.loads(res.stdout)["error_code"] == "NOT_AUTHENTICATED"

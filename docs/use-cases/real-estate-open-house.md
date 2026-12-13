@@ -33,7 +33,7 @@ Total time: 20 minutes. No app switching, no spreadsheets, no forgotten cards.
 
 ```bash
 pip install insim-cli
-insim login sophie@agence-lyon.fr --key YOUR_ACCESS_KEY
+insim login sophie@agence-lyon.fr   # the access key is prompted, hidden
 ```
 
 ### Step 1: Import visitors from CSV

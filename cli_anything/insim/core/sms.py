@@ -3,11 +3,13 @@ import click
 from cli_anything.insim.core.api import InsimAPIError
 from cli_anything.insim.core.auth import require_auth
 from cli_anything.insim.utils.output import (
+    confirm_option,
     load_json_list,
     output,
     print_error,
     print_next_cursor,
     print_sms,
+    require_confirmation,
     truncate,
 )
 
@@ -150,7 +152,8 @@ def sms_send(phone, message, url, send_at, priority, id_sms_api):
 
 @sms.command("send-batch")
 @click.argument("file", type=click.File("r"))
-def sms_send_batch(file):
+@confirm_option
+def sms_send_batch(file, confirm):
     """Send several SMS in one call from a JSON file (- for stdin).
 
     The file is a JSON array of message objects with the API fields:
@@ -162,6 +165,7 @@ def sms_send_batch(file):
     if bad:
         print_error("VALIDATION_ERROR", f"Messages at index {bad} need both phone_number and message. Nothing was sent.")
         raise SystemExit(1)
+    require_confirmation(confirm, f"Send {len(messages)} SMS?")
     _send(messages)
 
 

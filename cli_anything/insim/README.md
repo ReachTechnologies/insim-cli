@@ -197,8 +197,9 @@ insim> exit
 | **Templates** | `list`, `create`, `update`, `delete`, `send` |
 | **Stats** | `overview`, `clicks` |
 
-Run `insim COMMAND --help` for details on any command. Destructive commands (`delete`, `cancel`, `start`) take
-`--confirm` (or `--yes`) and refuse to run without it when there is no terminal. Paginated lists accept `--cursor`.
+Run `insim COMMAND --help` for details on any command. Destructive commands (`delete`, `cancel`, `campaigns start`)
+and bulk sends (`sms send-batch`, `templates send`) take `--confirm` (or `--yes`) and refuse to run without it when
+there is no terminal. Single sends (`sms send`, `calls clictocall`) run immediately. Paginated lists accept `--cursor`.
 
 ---
 

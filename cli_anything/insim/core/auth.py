@@ -62,9 +62,10 @@ def login(email: str, access_key: str) -> dict:
 def require_auth() -> InsimAPI:
     """Return an authenticated API client or raise an error."""
     creds = load_credentials()
-    if not creds:
+    if not isinstance(creds, dict) or not creds.get("login") or not creds.get("accessKey"):
         raise InsimAPIError(
-            "Not logged in. Run: insim login YOUR_EMAIL --key YOUR_ACCESS_KEY",
+            "Not logged in. Run: insim login YOUR_EMAIL (the key is prompted), "
+            "or set INSIM_LOGIN and INSIM_ACCESS_KEY.",
             error_code="NOT_AUTHENTICATED",
         )
     # INSIM_BASE_URL, when set, wins over the URL stored at login time.

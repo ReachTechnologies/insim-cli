@@ -50,7 +50,7 @@ export INSIM_ACCESS_KEY="your_access_key"
 | `insim sms detail ID` | Full SMS details |
 | `insim sms conversation PHONE` | Conversation thread (--limit, --cursor) |
 | `insim sms send PHONE "message"` | Send an SMS (--url, --at "YYYY-MM-DD HH:MM", --priority, --id-sms-api) |
-| `insim sms send-batch FILE.json` | Send several SMS in one call (JSON array of messages) |
+| `insim sms send-batch FILE.json --confirm` | Send several SMS in one call (JSON array of messages) |
 | `insim sms delivery-status ID [ID...]` | Delivery status of sent SMS |
 
 ### Calls
@@ -107,7 +107,7 @@ export INSIM_ACCESS_KEY="your_access_key"
 |---------|-------------|
 | `insim templates list` | List templates |
 | `insim templates create --name X --message Y` | Create template |
-| `insim templates send ID --to PHONE [--to PHONE2]` | Send via template (--vars JSON, --recipients FILE.json) |
+| `insim templates send ID --to PHONE [--to PHONE2] --confirm` | Send via template (--vars JSON, --recipients FILE.json) |
 | `insim templates update ID --message Y` | Update template |
 | `insim templates delete ID --confirm` | Delete template |
 
@@ -133,7 +133,7 @@ export INSIM_ACCESS_KEY="your_access_key"
 ## Tips for AI Agents
 
 1. Always use `--json`, placed before the command: `insim --json contacts search "john"`. Errors are JSON too (`{"success": false, "error_code": ...}`, exit code 1)
-2. Destructive commands (`delete`, `cancel`, `start`) need `--confirm` (or `--yes`) when there is no terminal; without it they fail with `CONFIRMATION_REQUIRED` instead of waiting
+2. Confirmation policy: destructive commands (`delete`, `cancel`, `campaigns start`) and bulk sends (`sms send-batch`, `templates send`) need `--confirm` (or `--yes`) when there is no terminal; without it they fail with `CONFIRMATION_REQUIRED` instead of waiting. Single sends (`sms send`, `calls clictocall`) run immediately, so ask the user first
 3. Lists are paginated: when `has_more` is true, pass the returned `cursor` with `--cursor`
 4. Check credits with `insim --json account info` before sending SMS
 5. Use `contacts search` for fuzzy matching — handles typos and name inversions
